@@ -67,3 +67,7 @@ src/
 Every texture and icon is drawn into a 2D canvas at boot, so the repository ships
 without binary art assets. The rules engine stays free of rendering concerns, and
 the scene module only ever reflects a state object it is given.
+
+`road-map.md` describes where the game is going next, and `AGENTS.md` records the
+commands, layout and architecture rules for anyone — human or agent — working on
+this repository.
