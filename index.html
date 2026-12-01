@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#2b1d16">
+    <meta name="theme-color" content="#140d08">
     <title>Stratego — Field Command</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" href="./src/style.css">
@@ -11,103 +11,128 @@
   <body>
     <!--
       THESIS: Stratego is a live tabletop campaign, not a flat grid with ranks printed in full.
-      OWN-WORLD: A warm wooden table, green field, clear blue pools, sculpted red/blue forces, and gold-trimmed command glass.
+      OWN-WORLD: A wooden board on a lamplit table, grass field, stone-rimmed pools, and moulded red/blue plastic pieces.
       STORY: Set a hidden-rank formation, then advance across the field toward the opposing flag.
-      FIRST VIEWPORT: The raised 10×10 board dominates the tabletop; compact command, capture trays, and rank legend align at right.
-      FORM: One fixed tabletop with an angled and overhead view, plus a spatial field ledger; seed a9f97a86.
+      FIRST VIEWPORT: The raised 10x10 board fills the frame; player cards, capture trays and the rank legend float at the edges.
     -->
-  </head>
-  <body>
-    <main class="app-shell">
+    <main class="stage">
+      <div id="scene" class="scene" role="application" aria-label="Stratego board"></div>
+      <div class="vignette" aria-hidden="true"></div>
+
       <header class="masthead">
-        <a class="wordmark" href="./" aria-label="Stratego home">
-          <span class="wordmark-mark" aria-hidden="true">S</span>
-          <span>STRATEGO <span class="wordmark-light">/ FIELD COMMAND</span></span>
-        </a>
-        <div class="masthead-actions">
-          <div class="difficulty-control" role="group" aria-label="CPU difficulty">
-            <span>Difficulty:</span>
+        <div class="brand">
+          <span class="brand-mark">Stratego</span>
+          <span class="brand-rule" aria-hidden="true"></span>
+          <span class="brand-sub">Field Command</span>
+        </div>
+        <div class="masthead-controls">
+          <div class="difficulty" role="group" aria-label="CPU difficulty">
+            <span class="difficulty-label">Difficulty:</span>
             <button type="button" data-difficulty="easy" aria-pressed="false">Easy</button>
             <button type="button" data-difficulty="medium" aria-pressed="true">Medium</button>
             <button type="button" data-difficulty="hard" aria-pressed="false">Hard</button>
           </div>
-          <button id="reset-camera" class="quiet-button" type="button" aria-label="Switch to overview view" aria-pressed="false">⊙ <span>Overview</span></button>
-          <button id="new-game" class="quiet-button quiet-button-gold" type="button">New game <span aria-hidden="true">↻</span></button>
+          <button id="report-toggle" class="pill" type="button" aria-expanded="false" aria-controls="report-drawer">☰ Report</button>
+          <button id="reset-camera" class="pill" type="button">↺ Reset Camera</button>
+          <button id="new-game" class="pill pill-gold" type="button">↻ New Game</button>
         </div>
       </header>
 
-      <section class="intro-row" aria-labelledby="page-title">
-        <div>
-          <h1 id="page-title">Hold the line.<br><span>Find the flag.</span></h1>
-          <p class="intro-copy">A hidden-rank strategy game. Read the terrain, trust your scouts, and keep the Marshal out of reach.</p>
-        </div>
-        <div class="campaign-stamp" aria-label="A game against the computer">
-        <span class="stamp-icon" aria-hidden="true">✦</span>
-        <span><strong>FIELD EXERCISE 01</strong><small>YOU vs. THE COMPUTER</small></span>
-        </div>
+      <aside class="rail rail-left" aria-label="Your force">
+        <section class="card card-player card-player-red">
+          <span class="portrait" id="portrait-red" aria-hidden="true"></span>
+          <span class="card-player-text"><strong>You</strong><small>Red</small></span>
+        </section>
+        <section class="card card-captured" aria-labelledby="captures-you-title">
+          <h2 id="captures-you-title">Captured</h2>
+          <ul class="capture-rows">
+            <li><span class="capture-glyph glyph-bomb" aria-hidden="true"></span><span class="capture-count" id="you-bombs">0</span></li>
+            <li><span class="capture-glyph glyph-flag" aria-hidden="true"></span><span class="capture-count" id="you-flags">0</span></li>
+          </ul>
+        </section>
+      </aside>
+
+      <aside class="rail rail-right" aria-label="Opposing force">
+        <section class="card card-player card-player-blue">
+          <span class="portrait" id="portrait-blue" aria-hidden="true"></span>
+          <span class="card-player-text"><strong>CPU</strong><small>Blue</small></span>
+        </section>
+        <section class="card card-captured" aria-labelledby="captures-cpu-title">
+          <h2 id="captures-cpu-title">Captured</h2>
+          <ul class="capture-rows">
+            <li><span class="capture-glyph glyph-bomb" aria-hidden="true"></span><span class="capture-count" id="cpu-bombs">0</span></li>
+            <li><span class="capture-glyph glyph-flag" aria-hidden="true"></span><span class="capture-count" id="cpu-flags">0</span></li>
+          </ul>
+        </section>
+        <section class="card card-legend" aria-labelledby="legend-title">
+          <h2 id="legend-title">Rank Legend</h2>
+          <ul id="rank-legend" class="legend-list"></ul>
+        </section>
+      </aside>
+
+      <div class="camera-pad" role="group" aria-label="Camera controls">
+        <button type="button" data-camera="up" aria-label="Tilt camera up">▲</button>
+        <button type="button" data-camera="left" aria-label="Rotate camera left">◀</button>
+        <span class="camera-pad-knob" aria-hidden="true"></span>
+        <button type="button" data-camera="right" aria-label="Rotate camera right">▶</button>
+        <button type="button" data-camera="down" aria-label="Tilt camera down">▼</button>
+        <button type="button" class="camera-pad-reset" data-camera="reset">Reset Camera</button>
+      </div>
+
+      <section class="status-card" aria-live="polite">
+        <span class="portrait portrait-status" id="portrait-status" aria-hidden="true"></span>
+        <span class="status-text">
+          <strong id="status-title">Your Turn</strong>
+          <small id="status-copy">Select a piece and move…</small>
+        </span>
       </section>
 
-      <section class="game-layout" aria-label="Stratego game">
-        <div class="table-column">
-          <div class="table-caption">
-            <div class="caption-location"><span class="live-dot" aria-hidden="true"></span><span id="phase-label">DEPLOYMENT IN PROGRESS</span></div>
-            <span class="map-coordinates">N 44° 06′ &nbsp;·&nbsp; E 12° 34′</span>
-          </div>
-          <div class="map-wrap">
-            <div class="map-edge map-edge-top" aria-hidden="true"><span>SECTOR NORTH</span><span>OPPOSING SHORE</span></div>
-            <div id="game-board" class="board-surface" role="group" aria-label="Stratego board, ten rows by ten columns"></div>
-            <div class="map-edge map-edge-bottom" aria-hidden="true"><span>YOUR SHORE</span><span>SECTOR SOUTH</span></div>
-            <div class="map-scale" aria-hidden="true"><span>0</span><i></i><span>5</span><i></i><span>10</span></div>
-          </div>
-          <div class="board-footnote"><span><span class="footnote-mark"></span> Shoal — impassable</span><span>10 × 10 FIELD GRID</span></div>
-        </div>
-
-        <aside class="command-rail" aria-label="Command and field report">
-          <section class="turn-panel" aria-live="polite">
-            <div class="player-flags" aria-label="Players">
-              <span class="player-flag player-red"><i aria-hidden="true"></i><b>You</b><small>Red</small></span>
-              <span class="player-flag player-blue"><i aria-hidden="true"></i><b>CPU</b><small>Blue</small></span>
-            </div>
-            <div class="panel-topline"><span>COMMAND</span><span id="turn-indicator" class="turn-indicator">YOUR TURN</span></div>
-            <h2 id="status-title">Arrange your force</h2>
-            <p id="status-copy">Your pieces are hidden from the opposing command. Select one, then choose another square in your four deployment rows to reposition it.</p>
-            <button id="primary-action" class="primary-button" type="button">Begin battle <span aria-hidden="true">↗</span></button>
-            <button id="shuffle-deployment" class="text-button" type="button">↻ &nbsp;Randomize deployment</button>
-            <p id="selection-detail" class="selection-detail" aria-live="polite">Select a piece to inspect its rank.</p>
-          </section>
-
-          <section class="orders-panel" aria-labelledby="orders-title">
-            <div class="section-heading"><h3 id="orders-title">Orders</h3><span>QUICK REFERENCE</span></div>
-            <div class="order-row"><span class="order-icon order-move" aria-hidden="true">↕</span><p><strong>Advance</strong><span>Move one square. Scouts can travel farther along a clear line.</span></p></div>
-            <div class="order-row"><span class="order-icon order-clash" aria-hidden="true">⚔</span><p><strong>Engage</strong><span>Higher rank wins. A Miner disarms Bombs; a Spy can defeat the Marshal.</span></p></div>
-            <div class="order-row"><span class="order-icon order-shoal" aria-hidden="true">⌁</span><p><strong>Respect shoals</strong><span>The marked water is impassable to every piece.</span></p></div>
-          </section>
-
-          <section class="force-panel" aria-labelledby="force-title">
-            <div class="section-heading"><h3 id="force-title">Your force</h3><span id="force-count">40 PIECES</span></div>
-            <div id="force-summary" class="force-summary" aria-label="Your remaining pieces"></div>
-          </section>
-
-          <section class="captures-panel" aria-labelledby="captures-title">
-            <div class="section-heading"><h3 id="captures-title">Captured</h3><span>REVEALED IN COMBAT</span></div>
-            <div class="capture-trays">
-              <div class="capture-tray"><span class="capture-team capture-team-red">YOU</span><span id="player-captures" class="capture-list" aria-label="Pieces captured by you"></span></div>
-              <div class="capture-tray"><span class="capture-team capture-team-blue">CPU</span><span id="cpu-captures" class="capture-list" aria-label="Pieces captured by the computer"></span></div>
-            </div>
-          </section>
-
-          <section class="legend-panel" aria-labelledby="legend-title">
-            <div class="section-heading"><h3 id="legend-title">Rank legend</h3><span>HIGHER WINS</span></div>
-            <div id="rank-legend" class="rank-legend"></div>
-          </section>
-
-          <section class="report-panel" aria-labelledby="report-title">
-            <div class="section-heading"><h3 id="report-title">Field report</h3><span>LAST ORDERS FIRST</span></div>
-            <ol id="battle-log" class="battle-log" aria-live="polite"></ol>
-          </section>
-        </aside>
+      <section class="combat-banner" id="combat-banner" hidden aria-live="assertive">
+        <span class="combat-icon" aria-hidden="true">⚔</span>
+        <span class="combat-text">
+          <strong id="combat-title">Combat!</strong>
+          <small id="combat-copy"></small>
+        </span>
       </section>
-      <footer class="page-footer"><span>FIELD COMMAND · STRATEGIC BOARD EXERCISE</span><span>CPU RANKS STAY SEALED UNTIL CONTACT</span></footer>
+
+      <div class="action-cluster">
+        <button id="undo" class="round-button" type="button" aria-label="Undo last move" disabled>↺</button>
+        <button id="primary-action" class="gold-button" type="button">
+          <span class="gold-button-arrow" aria-hidden="true">→</span>
+          <span id="primary-label">Move</span>
+        </button>
+      </div>
+
+      <section id="report-drawer" class="drawer" aria-label="Field report" hidden>
+        <div class="drawer-head">
+          <h2>Field Report</h2>
+          <button id="report-close" class="drawer-close" type="button" aria-label="Close field report">✕</button>
+        </div>
+        <section class="drawer-section">
+          <h3>Your force</h3>
+          <p class="drawer-meta" id="force-count">40 PIECES</p>
+          <div id="force-summary" class="force-summary"></div>
+        </section>
+        <section class="drawer-section">
+          <h3>Captured pieces</h3>
+          <div class="capture-trays">
+            <div class="capture-tray"><span class="capture-team capture-team-red">YOU</span><span id="player-captures" class="capture-list"></span></div>
+            <div class="capture-tray"><span class="capture-team capture-team-blue">CPU</span><span id="cpu-captures" class="capture-list"></span></div>
+          </div>
+        </section>
+        <section class="drawer-section">
+          <h3>Orders</h3>
+          <div class="order-row"><span class="order-icon order-move" aria-hidden="true">↕</span><p><strong>Advance</strong><span>Move one square. Scouts can travel farther along a clear line.</span></p></div>
+          <div class="order-row"><span class="order-icon order-clash" aria-hidden="true">⚔</span><p><strong>Engage</strong><span>Higher rank wins. A Miner disarms Bombs; a Spy can defeat the Marshal.</span></p></div>
+          <div class="order-row"><span class="order-icon order-shoal" aria-hidden="true">⌁</span><p><strong>Respect shoals</strong><span>The marked water is impassable to every piece.</span></p></div>
+        </section>
+        <section class="drawer-section">
+          <h3>Field report</h3>
+          <ol id="battle-log" class="battle-log"></ol>
+        </section>
+      </section>
+
+      <div id="loading" class="loading"><span></span>Setting the board…</div>
     </main>
     <script type="module" src="./src/main.js"></script>
   </body>
