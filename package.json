@@ -1,0 +1,11 @@
+{
+  "name": "browser-stratego",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node --check src/engine.js && node --check src/ai.js && node --check src/render.js && node --check src/main.js",
+    "test": "node --test"
+  }
+}
