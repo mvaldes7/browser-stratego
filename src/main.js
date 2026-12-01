@@ -6,123 +6,187 @@ import {
   pieceAt,
   randomizeDeployment,
   repositionUnit,
+  countRanks,
+  RANKS,
+  ROWS,
+  COLS,
+  isLake,
 } from "./engine.js";
 import { chooseCpuMove } from "./ai.js";
-import { describePiece, renderBoard, renderCaptures, renderForce, renderLegend } from "./render.js";
+import { createHud } from "./hud.js";
+import { createWorld } from "./scene/world.js";
 
-const board = document.querySelector("#game-board");
-const primaryAction = document.querySelector("#primary-action");
-const shuffleButton = document.querySelector("#shuffle-deployment");
-const newGameButton = document.querySelector("#new-game");
-const resetCameraButton = document.querySelector("#reset-camera");
-const difficultyButtons = [...document.querySelectorAll("[data-difficulty]")];
-const statusTitle = document.querySelector("#status-title");
-const statusCopy = document.querySelector("#status-copy");
-const turnIndicator = document.querySelector("#turn-indicator");
-const phaseLabel = document.querySelector("#phase-label");
-const selectionDetail = document.querySelector("#selection-detail");
-const forceSummary = document.querySelector("#force-summary");
-const forceCount = document.querySelector("#force-count");
-const battleLog = document.querySelector("#battle-log");
-const playerCaptures = document.querySelector("#player-captures");
-const cpuCaptures = document.querySelector("#cpu-captures");
-const rankLegend = document.querySelector("#rank-legend");
+const hud = createHud(document);
+const sceneHost = document.querySelector("#scene");
+
+const world = createWorld({
+  container: sceneHost,
+  rows: ROWS,
+  cols: COLS,
+  isLake,
+});
+
+hud.applyIcons(world.icons);
+hud.renderLegend(world.icons);
 
 let state = createGame();
 let cpuThinking = false;
 let cpuTimer;
 let difficulty = "medium";
+let pending = null;
+const history = [];
+let bannerTimer;
+
+const primaryAction = document.querySelector("#primary-action");
+const newGameButton = document.querySelector("#new-game");
+const resetCameraButton = document.querySelector("#reset-camera");
+const reportToggle = document.querySelector("#report-toggle");
+const reportClose = document.querySelector("#report-close");
+const undoButton = document.querySelector("#undo");
+const difficultyButtons = [...document.querySelectorAll("[data-difficulty]")];
+const cameraPadButtons = [...document.querySelectorAll("[data-camera]")];
 
 function isGameOver() {
   return state.phase === "player-won" || state.phase === "cpu-won";
 }
 
-function renderStatus() {
-  if (state.phase === "deploy") {
-    phaseLabel.textContent = "DEPLOYMENT IN PROGRESS";
-    turnIndicator.textContent = "SET YOUR FORMATION";
-    turnIndicator.className = "turn-indicator turn-setup";
-    statusTitle.textContent = "Arrange your force";
-    statusCopy.textContent = "Your pieces are hidden from the opposing command. Select one, then choose another square in your four deployment rows to reposition it.";
-    primaryAction.textContent = "Begin battle ↗";
-    primaryAction.disabled = false;
-    shuffleButton.hidden = false;
-    selectionDetail.textContent = state.selectedId
-      ? describePiece(state.units.find((unit) => unit.id === state.selectedId))
-      : "Select a piece to inspect its rank.";
-    return;
-  }
-
-  shuffleButton.hidden = true;
-  if (state.phase === "player-won") {
-    phaseLabel.textContent = "FIELD SECURED";
-    turnIndicator.textContent = "VICTORY";
-    turnIndicator.className = "turn-indicator turn-won";
-    statusTitle.textContent = "You found the flag.";
-    statusCopy.textContent = "The opposing force is broken. Start a new campaign to take the field again.";
-  } else if (state.phase === "cpu-won") {
-    phaseLabel.textContent = "FIELD LOST";
-    turnIndicator.textContent = "DEFEAT";
-    turnIndicator.className = "turn-indicator turn-lost";
-    statusTitle.textContent = "The computer holds the field.";
-    statusCopy.textContent = "Your flag has fallen or your force can no longer move. Begin a new campaign to try a different formation.";
-  } else if (cpuThinking || state.turn === "cpu") {
-    phaseLabel.textContent = "OPPOSING FORCE IN MOTION";
-    turnIndicator.textContent = "COMPUTER'S TURN";
-    turnIndicator.className = "turn-indicator turn-cpu";
-    statusTitle.textContent = "The opposing force advances";
-    statusCopy.textContent = "Watch the front. Any rank revealed in combat stays visible.";
-  } else {
-    phaseLabel.textContent = "BATTLE UNDERWAY";
-    turnIndicator.textContent = "YOUR TURN";
-    turnIndicator.className = "turn-indicator";
-    statusTitle.textContent = state.selectedId ? "Choose a destination" : "The field is yours";
-    statusCopy.textContent = state.selectedId
-      ? "Move to a lit square or select another piece. An opposing piece means combat."
-      : "Select one of your movable pieces to see its legal moves.";
-  }
-  primaryAction.textContent = isGameOver() ? "New campaign ↗" : "Battle in progress";
-  primaryAction.disabled = !isGameOver();
-  selectionDetail.textContent = state.selectedId
-    ? describePiece(state.units.find((unit) => unit.id === state.selectedId))
-    : "Select a piece to inspect its rank.";
+function selectedUnit() {
+  return state.units.find((unit) => unit.id === state.selectedId) ?? null;
 }
 
-function renderLog() {
-  battleLog.replaceChildren();
-  const entries = state.log.slice(0, 5);
-  if (!entries.length) {
-    const item = document.createElement("li");
-    item.className = "log-empty";
-    item.textContent = "No field reports yet.";
-    battleLog.append(item);
-    return;
-  }
-  entries.forEach((entry, index) => {
-    const item = document.createElement("li");
-    item.className = index === 0 ? "log-current" : "";
-    item.textContent = entry;
-    battleLog.append(item);
-  });
+function legalMovesFor(unit) {
+  if (!unit || state.phase !== "playing" || state.turn !== "player" || cpuThinking) return [];
+  return getLegalMoves(state, unit.id);
 }
+
+function describe(unit) {
+  if (!unit) return "Select a piece to inspect its rank.";
+  return `Selected: your ${RANKS[unit.rank].name}.`;
+}
+
+function coordinateOf(row, col) {
+  return `row ${row + 1}, column ${col + 1}`;
+}
+
+/** Short rank label shown in the HUD, e.g. "Spy (1)". */
+function rankLabel(rank) {
+  return `${RANKS[rank].name} (${RANKS[rank].short})`;
+}
+
+/* ------------------------------------------------------------- render -- */
 
 function render() {
-  const selected = state.units.find((unit) => unit.id === state.selectedId);
-  const legalMoves = selected && state.phase === "playing" && state.turn === "player" && !cpuThinking
-    ? getLegalMoves(state, selected.id)
-    : [];
-  renderBoard(board, state, legalMoves);
-  forceCount.textContent = renderForce(forceSummary, state);
-  renderCaptures(playerCaptures, cpuCaptures, state);
-  renderLegend(rankLegend);
-  renderLog();
-  renderStatus();
+  const selected = selectedUnit();
+  const legalMoves = legalMovesFor(selected);
+
+  world.sync(state, { legalMoves, selectedId: state.selectedId, pending });
+
+  hud.renderForce(state, countRanks(state));
+  hud.renderCaptures(state);
+  hud.renderLog(state);
+  renderStatus(selected);
+}
+
+function renderStatus(selected) {
+  if (state.phase === "deploy") {
+    hud.setStatus(
+      "Set Your Formation",
+      selected
+        ? `${describe(selected)} Choose a square in your four rows to redeploy it.`
+        : "Select a piece, then a square in your four rows, to reposition it.",
+      world.icons ? portraitFor("player") : null,
+    );
+    hud.setPrimary("Begin Battle", { enabled: true });
+    hud.setUndo(false);
+    return;
+  }
+
+  if (state.phase === "player-won") {
+    hud.setStatus("Field Secured", "You found the flag. The opposing force is broken.", portraitFor("player"));
+    hud.setPrimary("New Campaign", { enabled: true });
+    hud.setUndo(history.length > 0);
+    return;
+  }
+
+  if (state.phase === "cpu-won") {
+    hud.setStatus("Field Lost", "Your flag has fallen or your force can no longer move.", portraitFor("cpu"));
+    hud.setPrimary("New Campaign", { enabled: true });
+    hud.setUndo(history.length > 0);
+    return;
+  }
+
+  if (cpuThinking || state.turn === "cpu") {
+    hud.setStatus(
+      "Opposing Turn",
+      "The computer is moving. Watch the front — any rank revealed in combat stays visible.",
+      portraitFor("cpu"),
+    );
+    hud.setPrimary("Move", { enabled: false });
+    hud.setUndo(false);
+    return;
+  }
+
+  if (pending) {
+    const target = coordinateOf(pending.row, pending.col);
+    const defender = pieceAt(state, pending.row, pending.col);
+    hud.setStatus(
+      defender ? "Combat!" : "Ready to move",
+      defender
+        ? `Your ${rankLabel(selected.rank)} attacks ${target}. Press Move to commit.`
+        : `Your ${rankLabel(selected.rank)} will advance to ${target}. Press Move to commit.`,
+      portraitFor("player"),
+    );
+    hud.setPrimary("Move", { enabled: true, ready: true });
+    hud.setUndo(false);
+    return;
+  }
+
+  if (selected) {
+    hud.setStatus(
+      "Your Turn",
+      `${describe(selected)} Choose a highlighted square.`,
+      portraitFor("player"),
+    );
+    hud.setPrimary("Move", { enabled: false });
+    hud.setUndo(history.length > 0);
+    return;
+  }
+
+  hud.setStatus("Your Turn", "Select one of your pieces to see its legal moves.", portraitFor("player"));
+  hud.setPrimary("Move", { enabled: false });
+  hud.setUndo(history.length > 0);
+}
+
+function portraitFor(side) {
+  if (!world.icons) return null;
+  const canvas = side === "cpu" ? world.icons.soldierBlue : world.icons.soldierRed;
+  return `url("${canvas.toDataURL()}")`;
+}
+
+/* ------------------------------------------------------------ banners -- */
+
+function showBanner(title, copy, hold = 3200) {
+  clearTimeout(bannerTimer);
+  hud.setCombat(title, copy);
+  bannerTimer = setTimeout(() => hud.setCombat(null), hold);
+}
+
+/* ------------------------------------------------------------- turns -- */
+
+function selectUnit(unit) {
+  state = { ...state, selectedId: unit?.id ?? null };
+  pending = null;
+  render();
 }
 
 function startNewCampaign() {
   clearTimeout(cpuTimer);
+  clearTimeout(bannerTimer);
   cpuThinking = false;
+  pending = null;
+  history.length = 0;
   state = createGame();
+  hud.setCombat(null);
   render();
 }
 
@@ -130,11 +194,52 @@ function runCpuTurn() {
   if (state.phase !== "playing" || state.turn !== "cpu") return;
   const move = chooseCpuMove(state, difficulty);
   if (!move) {
-    state = { ...state, phase: "player-won", winner: "player", log: ["The opposing force has no legal moves. You hold the field.", ...state.log] };
-  } else {
-    state = movePiece(state, move.unitId, move.row, move.col) ?? state;
+    state = {
+      ...state,
+      phase: "player-won",
+      winner: "player",
+      log: ["The opposing force has no legal moves. You hold the field.", ...state.log],
+    };
+    cpuThinking = false;
+    render();
+    return;
   }
+
+  const before = state;
+  const attacker = before.units.find((unit) => unit.id === move.unitId);
+  const defender = pieceAt(before, move.row, move.col);
+  const next = movePiece(before, move.unitId, move.row, move.col);
+  if (!next) {
+    cpuThinking = false;
+    render();
+    return;
+  }
+
   cpuThinking = false;
+
+  if (attacker && defender) {
+    const casualties = next.casualties.slice(before.casualties.length);
+    const outcome =
+      casualties.length >= 2 ? "draw"
+      : casualties[0]?.id === defender.id ? "attacker"
+      : "defender";
+    state = next;
+    revealCombatants(attacker, defender);
+    world.clearMarkers();
+    showBanner("Combat!", `The opposing ${rankLabel(attacker.rank)} attacks…`, 60000);
+    hud.setStatus(
+      "Combat!",
+      `The opposing ${rankLabel(attacker.rank)} attacks ${coordinateOf(move.row, move.col)}.`,
+      portraitFor("cpu"),
+    );
+    world.playCombat({ attacker, defender, outcome }).then(() => {
+      showBanner("Combat!", next.log[0] ?? "", 3400);
+      render();
+    });
+    return;
+  }
+
+  state = next;
   render();
 }
 
@@ -142,19 +247,86 @@ function scheduleCpuTurn() {
   if (state.phase !== "playing" || state.turn !== "cpu") return;
   cpuThinking = true;
   render();
-  cpuTimer = window.setTimeout(runCpuTurn, 520);
+  cpuTimer = window.setTimeout(runCpuTurn, 560);
 }
 
-function selectUnit(unit) {
-  state = { ...state, selectedId: unit?.id ?? null };
+/* ------------------------------------------------------- move commit -- */
+
+/** Push the freshly revealed ranks into the scene before the clash plays. */
+function revealCombatants(...units) {
+  for (const unit of units) {
+    if (unit) world.refresh({ ...unit, revealed: true });
+  }
+}
+
+/** Work out who won a clash from the casualties the engine recorded. */
+function combatOutcome(casualties, defender) {
+  if (casualties.length >= 2) return "draw";
+  return casualties[0]?.id === defender.id ? "attacker" : "defender";
+}
+
+function commitPendingMove() {
+  if (!pending || !state.selectedId || cpuThinking || isGameOver()) return;
+
+  const unit = selectedUnit();
+  const { row, col } = pending;
+  const defender = pieceAt(state, row, col);
+  const before = state;
+  const next = movePiece(state, state.selectedId, row, col);
+  if (!next) {
+    pending = null;
+    render();
+    return;
+  }
+
+  history.push(before);
+  state = next;
+  pending = null;
+
+  const attacker = before.units.find((candidate) => candidate.id === unit.id);
+  const casualties = next.casualties.slice(before.casualties.length);
+
+  if (defender && attacker) {
+    const casualties = next.casualties.slice(before.casualties.length);
+    const outcome = combatOutcome(casualties, defender);
+    state = next;
+    revealCombatants(attacker, defender);
+    world.clearMarkers();
+    showBanner("Combat!", `Your ${rankLabel(attacker.rank)} attacks…`, 60000);
+    hud.setStatus(
+      "Combat!",
+      `Your ${rankLabel(attacker.rank)} attacks ${coordinateOf(row, col)}.`,
+      portraitFor("player"),
+    );
+    world
+      .playCombat({ attacker, defender, outcome })
+      .then(() => {
+        const summary = next.log[0] ?? "";
+        showBanner("Combat!", summary, 3400);
+        render();
+        if (!isGameOver()) scheduleCpuTurn();
+      });
+    return;
+  }
+
+  showBanner("Move", next.log[0] ?? "Your piece advances.", 2000);
+  render();
+  if (!isGameOver()) scheduleCpuTurn();
+}
+
+function undoMove() {
+  if (!history.length || cpuThinking) return;
+  clearTimeout(bannerTimer);
+  hud.setCombat(null);
+  state = history.pop();
+  pending = null;
   render();
 }
 
-board.addEventListener("click", (event) => {
-  const cell = event.target.closest("button[data-row][data-col]");
-  if (!cell || cpuThinking || isGameOver()) return;
-  const row = Number(cell.dataset.row);
-  const col = Number(cell.dataset.col);
+/* ------------------------------------------------------------ input -- */
+
+world.onSquareClick(({ row, col }) => {
+  if (cpuThinking || isGameOver()) return;
   const clicked = pieceAt(state, row, col);
 
   if (state.phase === "deploy") {
@@ -169,35 +341,53 @@ board.addEventListener("click", (event) => {
   }
 
   if (state.turn !== "player") return;
-  if (state.selectedId && getLegalMoves(state, state.selectedId).some((move) => move.row === row && move.col === col)) {
-    const next = movePiece(state, state.selectedId, row, col);
-    if (!next) return;
-    state = next;
-    render();
-    scheduleCpuTurn();
-  } else if (clicked?.owner === "player") {
-    selectUnit(clicked.id === state.selectedId ? null : clicked);
-  } else if (state.selectedId) {
-    state = { ...state, selectedId: null };
-    render();
+
+  const selected = selectedUnit();
+  if (selected) {
+    const isLegal = legalMovesFor(selected).some((move) => move.row === row && move.col === col);
+    if (isLegal) {
+      pending = { row, col };
+      const defender = pieceAt(state, row, col);
+      if (defender) {
+        showBanner(
+          "Combat!",
+          `Your ${rankLabel(selected.rank)} attacks…`,
+          60000,
+        );
+      }
+      render();
+      return;
+    }
   }
+
+  if (clicked?.owner === "player") {
+    selectUnit(clicked.id === state.selectedId ? null : clicked);
+    return;
+  }
+
+  if (selected || pending) selectUnit(null);
 });
 
 primaryAction.addEventListener("click", () => {
   if (state.phase === "deploy") {
     state = beginBattle(state);
+    pending = null;
     render();
-  } else if (isGameOver()) {
-    startNewCampaign();
+    return;
   }
+  if (isGameOver()) {
+    startNewCampaign();
+    return;
+  }
+  commitPendingMove();
 });
 
-shuffleButton.addEventListener("click", () => {
-  state = randomizeDeployment(state);
-  render();
-});
-
+undoButton.addEventListener("click", undoMove);
 newGameButton.addEventListener("click", startNewCampaign);
+resetCameraButton.addEventListener("click", () => world.resetCamera());
+
+reportToggle.addEventListener("click", () => hud.toggleDrawer());
+reportClose.addEventListener("click", () => hud.toggleDrawer(false));
 
 difficultyButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -208,11 +398,39 @@ difficultyButtons.forEach((button) => {
   });
 });
 
-resetCameraButton.addEventListener("click", () => {
-  const topDown = board.classList.toggle("board-topdown");
-  resetCameraButton.setAttribute("aria-pressed", String(topDown));
-  resetCameraButton.setAttribute("aria-label", topDown ? "Switch to angled view" : "Switch to overview view");
-  resetCameraButton.querySelector("span").textContent = topDown ? "Angled view" : "Overview";
+cameraPadButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const direction = button.dataset.camera;
+    if (direction === "reset") world.resetCamera();
+    else world.nudgeCamera(direction);
+  });
 });
 
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    pending = null;
+    selectUnit(null);
+    return;
+  }
+  if (event.key === "Enter" && pending) {
+    event.preventDefault();
+    commitPendingMove();
+  }
+});
+
+/* -------------------------------------------------------------- boot -- */
+
 render();
+world.start();
+requestAnimationFrame(() => hud.hideLoading());
+
+// Development-only handle for scripted playtests; stripped from production
+// builds because Vite replaces `import.meta.env.DEV` with `false`.
+if (import.meta.env?.DEV) {
+  window.__stratego = {
+    world,
+    getState: () => state,
+    getPending: () => pending,
+    legalMovesFor: (id) => getLegalMoves(state, id),
+  };
+}

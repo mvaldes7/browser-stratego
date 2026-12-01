@@ -4,8 +4,16 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "dev": "vite",
     "build": "node scripts/build.mjs",
-    "check": "node --check src/engine.js && node --check src/ai.js && node --check src/render.js && node --check src/main.js",
+    "preview": "vite preview",
+    "check": "node --check src/engine.js && node --check src/ai.js && node --check src/hud.js && node --check src/main.js && node --check src/scene/world.js && node --check src/scene/board.js && node --check src/scene/pieces.js && node --check src/scene/materials.js && node --check src/scene/textures.js && node --check src/scene/anim.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.0"
   }
 }

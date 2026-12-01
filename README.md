@@ -4,24 +4,70 @@ A self-contained, browser-playable Stratego match against a local CPU. The CPU h
 Easy, Medium, and Hard strategies and runs entirely in the browser—no AI API key
 or network service is needed. The opponent's ranks remain hidden until combat.
 
+The board is a real WebGL scene: a lamplit wooden board on a dark table, with a
+grass playing field, stone-rimmed pools and moulded red and blue plastic pieces.
+The interface floats over the scene as a DOM overlay.
+
 ## Run
 
-Use any static HTTP server from the repository root, for example:
+Install the dependencies and start the dev server:
 
 ```sh
-python -m http.server 8000
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:8000`. Node.js 18 or newer is only needed for the
-development checks:
+Then open the URL Vite prints (by default `http://127.0.0.1:5173`).
+
+Build a static bundle into `dist/` with:
+
+```sh
+npm run build
+```
+
+Node.js 18 or newer is needed for the development checks:
 
 ```sh
 npm test
 npm run check
-npm run build
 ```
 
-Select one of your pieces, then a highlighted square. During deployment, select
-a piece and another square in your four rows to move or swap it. Scouts can move
-farther in a straight line, Bombs and the Flag cannot move, and the blue water
-shoals block movement.
+## How to play
+
+1. Select one of your pieces, then another square in your four deployment rows to
+   reposition it. **Begin Battle** starts the match.
+2. On your turn, select one of your pieces. Its legal destinations light up.
+3. Click a highlighted square to choose the destination. The status card and the
+   combat banner describe the move.
+4. Press **Move** (or Enter) to commit it. The round button beside it undoes the
+   last move you made.
+5. Scouts can move farther in a straight line, Bombs and the Flag cannot move, and
+   the blue water shoals block movement. Press Escape to cancel a selection.
+
+The camera can be dragged to orbit the board, scrolled to zoom, or nudged with the
+D-pad in the lower left. **Reset Camera** returns to the default view.
+
+## Layout
+
+```text
+src/
+  engine.js          rules, board layout and piece ranks (no rendering concerns)
+  ai.js              CPU move selection
+  hud.js             DOM overlay: player cards, capture trays, legend, status
+  main.js            wiring between the engine, the scene and the HUD
+  scene/
+    world.js         renderer, camera rig, lights, picking and animation loop
+    board.js         table, board frame, grass field, lakes, coordinate numerals
+    pieces.js        moulded piece geometry and rank decals
+    materials.js     material library built on the procedural textures
+    textures.js      canvas-generated wood, grass, water, stone and insignia
+    anim.js          tween runner
+```
+
+Every texture and icon is drawn into a 2D canvas at boot, so the repository ships
+without binary art assets. The rules engine stays free of rendering concerns, and
+the scene module only ever reflects a state object it is given.
+
+`road-map.md` describes where the game is going next, and `AGENTS.md` records the
+commands, layout and architecture rules for anyone — human or agent — working on
+this repository.

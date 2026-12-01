@@ -1,6 +1,13 @@
-import { cp, mkdir } from "node:fs/promises";
+import { build } from "vite";
 
-await mkdir("dist", { recursive: true });
-await cp("index.html", "dist/index.html");
-await cp("src", "dist/src", { recursive: true, force: true });
+await build({
+  root: process.cwd(),
+  base: "./",
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+    target: "es2020",
+  },
+});
+
 console.log("Static Stratego build written to dist/.");
