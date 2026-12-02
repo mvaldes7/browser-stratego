@@ -44,7 +44,6 @@ const reportToggle = document.querySelector("#report-toggle");
 const reportClose = document.querySelector("#report-close");
 const undoButton = document.querySelector("#undo");
 const difficultyButtons = [...document.querySelectorAll("[data-difficulty]")];
-const cameraPadButtons = [...document.querySelectorAll("[data-camera]")];
 
 function isGameOver() {
   return state.phase === "player-won" || state.phase === "cpu-won";
@@ -395,14 +394,6 @@ difficultyButtons.forEach((button) => {
     difficultyButtons.forEach((option) => {
       option.setAttribute("aria-pressed", String(option === button));
     });
-  });
-});
-
-cameraPadButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    const direction = button.dataset.camera;
-    if (direction === "reset") world.resetCamera();
-    else world.nudgeCamera(direction);
   });
 });
 

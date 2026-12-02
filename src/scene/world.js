@@ -26,7 +26,9 @@ function homeCamera(camera) {
   const aspect = Math.max(0.4, camera.aspect);
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const margin = 1.3;
+  // A tight margin keeps the board filling the frame rather than floating in
+  // a sea of tabletop.
+  const margin = 0.45;
 
   const halfSpan = BOARD_HALF + margin;
   const nearOffset = BOARD_HALF * Math.cos(BOARD_PITCH);
@@ -85,8 +87,11 @@ export function createWorld({ container, rows, cols, isLake }) {
   controls.enablePan = false;
   controls.minDistance = 10;
   controls.maxDistance = 40;
-  controls.minPolarAngle = 0.18;
-  controls.maxPolarAngle = 1.32;
+  // The camera may tilt through about 45 degrees in total, centred on the
+  // home pitch of 37.8 degrees above the table. Anything wider shows off the
+  // whole tabletop and loses the sense of sitting at the board.
+  controls.minPolarAngle = 0.52;
+  controls.maxPolarAngle = 1.31;
   controls.rotateSpeed = 0.65;
   controls.zoomSpeed = 0.8;
 
@@ -408,20 +413,6 @@ export function createWorld({ container, rows, cols, isLake }) {
     cameraIsHome = true;
   }
 
-  /** Nudge the camera around the board, used by the on-screen D-pad. */
-  function nudgeCamera(direction) {
-    cameraIsHome = false;
-    const offset = camera.position.clone().sub(controls.target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    if (direction === "left") spherical.theta -= 0.16;
-    if (direction === "right") spherical.theta += 0.16;
-    if (direction === "up") spherical.phi -= 0.11;
-    if (direction === "down") spherical.phi += 0.11;
-    spherical.phi = THREE.MathUtils.clamp(spherical.phi, controls.minPolarAngle, controls.maxPolarAngle);
-    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical));
-    controls.update();
-  }
-
   /* --------------------------------------------------------- loop -- */
 
   const clock = new THREE.Clock();
@@ -505,7 +496,6 @@ export function createWorld({ container, rows, cols, isLake }) {
     clearMarkers,
     playCombat,
     resetCamera,
-    nudgeCamera,
     start,
     resize,
     dispose,
