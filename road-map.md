@@ -46,12 +46,12 @@ the interface, so they come before the polish work below.
   across the whole path when a Scout travels more than one square. The scene
   already has most of what it needs — it is a small mesh laid on the field
   plane, faded out by the tween runner in `src/scene/anim.js`.
-- **Make the captured tally mean something.** The rail cards show only bomb and
-  flag counts, which is why it is hard to say what they are tracking. Make each
-  card a plain count of the pieces that side has taken, and leave the per-piece
-  breakdown to the Report drawer, which already shows it in full. The
-  alternative is to delete the rail cards and let the drawer own captures
-  entirely; that is simpler, but it loses the number a player wants at a glance.
+- **Show the per-piece captured breakdown on the main screen.** The rail cards
+  show only bomb and flag counts, so it is hard to say what they are tracking.
+  Each card should carry the full per-piece breakdown — the rank chips the
+  Report drawer already renders — so it is obvious at a glance which pieces
+  have been taken. The drawer then keeps the longer record: every capture
+  rather than only the last fourteen, plus the running order log.
 - **Make the Rank Legend collapsible.** A twelve-row legend occupies a whole
   column of the right rail for information that the Report drawer's rules
   section and the pieces' own numerals mostly repeat. Collapse it by default
