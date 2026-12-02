@@ -183,7 +183,9 @@ export function createHud(documentRef = document) {
     elements.combatBanner.hidden = false;
   }
 
-  function setPrimary(label, { enabled = true, ready = false } = {}) {
+  function setPrimary(label, { enabled = true, ready = false, visible = true } = {}) {
+    elements.primaryAction.hidden = !visible;
+    if (!visible) return;
     elements.primaryLabel.textContent = label;
     elements.primaryAction.disabled = !enabled;
     elements.primaryAction.classList.toggle("is-ready", Boolean(ready));

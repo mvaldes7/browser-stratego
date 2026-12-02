@@ -388,6 +388,7 @@ button:focus-visible, a:focus-visible {
 
 .gold-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
 .gold-button:disabled { opacity: 0.42; cursor: default; filter: saturate(0.5); }
+.gold-button[hidden] { display: none; }
 .gold-button-arrow { font-size: 26px; line-height: 1; }
 
 /* Ready state: a pending move is waiting for confirmation. */

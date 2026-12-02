@@ -190,15 +190,6 @@ export function createMaterialLibrary(renderer) {
         blending: THREE.AdditiveBlending,
       }),
     ),
-    highlightPending: track(
-      new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.6,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    ),
     selectionRing: track(
       new THREE.MeshBasicMaterial({
         color: 0xfff36a,

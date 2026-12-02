@@ -300,7 +300,7 @@ export function createWorld({ container, rows, cols, isLake }) {
 
   let lastState = null;
 
-  function sync(state, { legalMoves = [], selectedId = null, pending = null } = {}) {
+  function sync(state, { legalMoves = [], selectedId = null } = {}) {
     lastState = state;
     const alive = new Set(state.units.map((unit) => unit.id));
 
@@ -342,14 +342,6 @@ export function createWorld({ container, rows, cols, isLake }) {
       mesh.position.set(worldX(move.col, cols), 0.03, worldZ(move.row, rows));
       mesh.visible = true;
     });
-
-    // The destination waiting for confirmation.
-    if (pending) {
-      const mesh = ensureHighlight(legalMoves.length);
-      mesh.material = library.materials.highlightPending;
-      mesh.position.set(worldX(pending.col, cols), 0.032, worldZ(pending.row, rows));
-      mesh.visible = true;
-    }
   }
 
   /** Push a unit's visibility (revealed rank) into the scene without a full sync. */
