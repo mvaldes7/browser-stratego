@@ -59,7 +59,7 @@ export function createMaterialLibrary(renderer) {
   });
   const boardWoodMap = track(texture(boardWoodCanvas));
   const boardWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(boardWoodCanvas), 512, 0.22), { srgb: false }),
+    texture(normalMapFromHeight(heightFromCanvas(boardWoodCanvas), 512, 0.15), { srgb: false }),
   );
 
   const tableWoodCanvas = woodCanvas({
@@ -73,7 +73,7 @@ export function createMaterialLibrary(renderer) {
   });
   const tableWoodMap = track(texture(tableWoodCanvas));
   const tableWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(tableWoodCanvas), 512, 0.18), { srgb: false }),
+    texture(normalMapFromHeight(heightFromCanvas(tableWoodCanvas), 512, 0.12), { srgb: false }),
   );
 
   /* ------------------------------------------------------------ grass -- */
