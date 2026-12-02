@@ -12,6 +12,7 @@ import { RANKS } from "../engine.js";
 import {
   grassCanvas,
   legendIconCanvas,
+  moveArrowCanvas,
   normalMapFromHeight,
   numeralCanvas,
   rankDecalCanvas,
@@ -93,6 +94,10 @@ export function createMaterialLibrary(renderer) {
   /* ----------------------------------------------------------- stone -- */
 
   const stoneMap = track(texture(stoneCanvas({ size: 512 })));
+
+  /* ------------------------------------------------------- move arrow -- */
+
+  const moveArrowMap = track(texture(moveArrowCanvas()));
 
   /* -------------------------------------------------------- materials -- */
 
@@ -188,6 +193,15 @@ export function createMaterialLibrary(renderer) {
         opacity: 0.5,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
+      }),
+    ),
+    moveArrow: track(
+      new THREE.MeshBasicMaterial({
+        map: moveArrowMap,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        side: THREE.DoubleSide,
       }),
     ),
     selectionRing: track(

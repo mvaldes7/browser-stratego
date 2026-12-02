@@ -624,3 +624,45 @@ export function numeralCanvas(text, { size = 128, color = "#fff4dc", rotate = 0 
   ctx.restore();
   return canvas;
 }
+
+/* ----------------------------------------------------------- move arrow -- */
+
+/**
+ * Tapered arrow laid on the field to show where a piece moved from. The head
+ * points along the direction of travel, so the tail sits on the square the
+ * piece left behind.
+ */
+export function moveArrowCanvas({ width = 128, height = 256, color = "#ffc247" } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+
+  const cx = width / 2;
+  const tip = height * 0.03;
+  const headBase = height * 0.42;
+  const headHalf = width * 0.46;
+  const shaftHalf = width * 0.15;
+  const tail = height * 0.97;
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, tip);
+  ctx.lineTo(cx + headHalf, headBase);
+  ctx.lineTo(cx + shaftHalf, headBase);
+  ctx.lineTo(cx + shaftHalf, tail);
+  ctx.lineTo(cx - shaftHalf, tail);
+  ctx.lineTo(cx - shaftHalf, headBase);
+  ctx.lineTo(cx - headHalf, headBase);
+  ctx.closePath();
+  ctx.fill();
+
+  // A dark rim keeps the arrow readable over grass, stone and water alike.
+  ctx.strokeStyle = "rgba(38, 19, 6, 0.7)";
+  ctx.lineWidth = width * 0.07;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+
+  return canvas;
+}

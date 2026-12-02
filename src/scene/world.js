@@ -144,6 +144,16 @@ export function createWorld({ container, rows, cols, isLake }) {
   const selectionOutline = createSelectionOutline(library.materials.selectionRing);
   scene.add(selectionOutline);
 
+  // A small arrow that marks the square a piece moved from.
+  const arrowGeometry = new THREE.PlaneGeometry(1, 1);
+  arrowGeometry.rotateX(-Math.PI / 2);
+  const moveOrigin = new THREE.Mesh(arrowGeometry, library.materials.moveArrow);
+  moveOrigin.name = "moveOrigin";
+  moveOrigin.position.y = 0.026;
+  moveOrigin.renderOrder = 1;
+  moveOrigin.visible = false;
+  scene.add(moveOrigin);
+
   /* ---------------------------------------------------- highlights -- */
 
   const highlightGeometry = new THREE.PlaneGeometry(CELL * 0.92, CELL * 0.92);
@@ -170,6 +180,38 @@ export function createWorld({ container, rows, cols, isLake }) {
   function clearMarkers() {
     clearHighlights();
     selectionOutline.visible = false;
+  }
+
+  /**
+   * Mark the square a piece left. The arrow's tail sits on the origin and its
+   * head points along the travel, so a Scout that crossed the board draws a
+   * line back to where it started.
+   */
+  function showMoveOrigin(fromRow, fromCol, toRow, toCol) {
+    const fromX = worldX(fromCol, cols);
+    const fromZ = worldZ(fromRow, rows);
+    const dx = worldX(toCol, cols) - fromX;
+    const dz = worldZ(toRow, rows) - fromZ;
+    const distance = Math.hypot(dx, dz);
+    if (!distance) {
+      moveOrigin.visible = false;
+      return;
+    }
+
+    // Stop short of the destination so the piece does not cover the head.
+    const length = Math.max(0.3, distance - 0.45);
+    const ux = dx / distance;
+    const uz = dz / distance;
+
+    moveOrigin.position.set(fromX + ux * (length / 2), 0.026, fromZ + uz * (length / 2));
+    moveOrigin.rotation.set(0, Math.atan2(-ux, -uz), 0);
+    moveOrigin.scale.set(CELL * 0.42, length, 1);
+    moveOrigin.visible = true;
+  }
+
+  /** Take the move marker off the board. */
+  function clearMoveOrigin() {
+    moveOrigin.visible = false;
   }
 
   /* -------------------------------------------------------- tweens -- */
@@ -486,6 +528,8 @@ export function createWorld({ container, rows, cols, isLake }) {
     sync,
     refresh,
     clearMarkers,
+    showMoveOrigin,
+    clearMoveOrigin,
     playCombat,
     resetCamera,
     start,

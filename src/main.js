@@ -167,6 +167,7 @@ function startNewCampaign() {
   history.length = 0;
   state = createGame();
   hud.setCombat(null);
+  world.clearMoveOrigin();
   render();
 }
 
@@ -196,6 +197,8 @@ function runCpuTurn() {
   }
 
   cpuThinking = false;
+
+  if (attacker) world.showMoveOrigin(attacker.row, attacker.col, move.row, move.col);
 
   if (attacker && defender) {
     const casualties = next.casualties.slice(before.casualties.length);
@@ -270,6 +273,7 @@ function commitMove(unitId, row, col) {
   state = next;
 
   const attacker = before.units.find((candidate) => candidate.id === unitId);
+  if (attacker) world.showMoveOrigin(attacker.row, attacker.col, row, col);
 
   if (defender && attacker) {
     const casualties = next.casualties.slice(before.casualties.length);
@@ -304,6 +308,7 @@ function undoMove() {
   clearTimeout(bannerTimer);
   hud.setCombat(null);
   state = history.pop();
+  world.clearMoveOrigin();
   render();
 }
 
