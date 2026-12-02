@@ -11,7 +11,19 @@ import {
   pieceAt,
   repositionUnit,
 } from "../src/engine.js";
-import { chooseCpuMove } from "../src/ai.js";
+import { chooseCpuMove, deployCpuFormation } from "../src/ai.js";
+
+/** A small deterministic generator so deployment tests are reproducible. */
+function seededRandom(seed) {
+  // Mix the seed first: a bare linear congruential generator barely moves its
+  // first output when the seed changes by one, which would make every
+  // deployment look the same.
+  let value = Math.imul(seed, 2654435761) >>> 0;
+  return () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 4294967296;
+  };
+}
 
 function fixture({ attackerRank = "captain", defenderRank = "scout", turn = "player" } = {}) {
   return {
@@ -130,4 +142,78 @@ test("deployment can transition exactly once into the battle", () => {
   const game = createGame();
   assert.equal(beginBattle(game).phase, "playing");
   assert.equal(beginBattle(beginBattle(game)).phase, "playing");
+});
+
+test("no CPU strategy puts the flag in the front open row", () => {
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const game = deployCpuFormation(createGame(seededRandom(seed)), difficulty, seededRandom(seed + 7));
+      const flag = game.units.find((unit) => unit.owner === "cpu" && unit.rank === "flag");
+      assert.notEqual(flag.row, 3, `${difficulty} seed ${seed} put the flag in the front open row`);
+    }
+  }
+});
+
+test("each difficulty hides the flag according to its own strategy", () => {
+  const rows = { easy: [0, 1, 2], medium: [0, 1], hard: [0] };
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const game = deployCpuFormation(createGame(seededRandom(seed)), difficulty, seededRandom(seed + 3));
+      const flag = game.units.find((unit) => unit.owner === "cpu" && unit.rank === "flag");
+      assert.ok(rows[difficulty].includes(flag.row), `${difficulty} put the flag on row ${flag.row}`);
+      if (difficulty !== "easy") {
+        assert.ok(![4, 5].includes(flag.col), `${difficulty} put the flag in the open channel`);
+      }
+    }
+  }
+});
+
+test("a hard CPU guards its flag with two bombs and the Marshal", () => {
+  const game = deployCpuFormation(createGame(seededRandom(3)), "hard", seededRandom(11));
+  const cpu = game.units.filter((unit) => unit.owner === "cpu");
+  const flag = cpu.find((unit) => unit.rank === "flag");
+  const distance = (unit) => Math.abs(unit.row - flag.row) + Math.abs(unit.col - flag.col);
+  const bombs = cpu.filter((unit) => unit.rank === "bomb");
+  assert.ok(bombs.filter((unit) => distance(unit) === 1).length >= 2);
+  assert.ok(distance(cpu.find((unit) => unit.rank === "marshal")) <= 2);
+});
+
+test("a medium CPU sets a bomb beside the flag", () => {
+  const game = deployCpuFormation(createGame(seededRandom(4)), "medium", seededRandom(13));
+  const cpu = game.units.filter((unit) => unit.owner === "cpu");
+  const flag = cpu.find((unit) => unit.rank === "flag");
+  const distance = (unit) => Math.abs(unit.row - flag.row) + Math.abs(unit.col - flag.col);
+  const bombs = cpu.filter((unit) => unit.rank === "bomb" && distance(unit) === 1);
+  assert.ok(bombs.length >= 1);
+});
+
+test("the easy CPU is not confined to the back row", () => {
+  const rows = new Set();
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const game = deployCpuFormation(createGame(seededRandom(seed)), "easy", seededRandom(seed + 5));
+    const flag = game.units.find((unit) => unit.owner === "cpu" && unit.rank === "flag");
+    rows.add(flag.row);
+  }
+  assert.ok(rows.has(2), "easy should hide the flag deeper than the back row sometimes");
+  assert.ok(!rows.has(3), "easy must never hide the flag in the front open row");
+});
+
+test("CPU deployment fills the zone with one piece per square", () => {
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const game = deployCpuFormation(createGame(seededRandom(5)), difficulty, seededRandom(9));
+    const cpu = game.units.filter((unit) => unit.owner === "cpu");
+    assert.equal(cpu.length, 40);
+    assert.equal(new Set(cpu.map((unit) => `${unit.row},${unit.col}`)).size, 40);
+    assert.ok(cpu.every((unit) => unit.row >= 0 && unit.row <= 3));
+    assert.ok(cpu.every((unit) => unit.col >= 0 && unit.col < 10));
+  }
+});
+
+test("CPU deployment leaves the player's half of the board alone", () => {
+  const game = deployCpuFormation(createGame(seededRandom(6)), "hard", seededRandom(17));
+  const player = game.units.filter((unit) => unit.owner === "player");
+  assert.equal(player.length, 40);
+  assert.ok(player.every((unit) => unit.row >= 6));
+  assert.equal(countRanks(game).flag, 1);
+  assert.equal(countRanks(game).marshal, 1);
 });

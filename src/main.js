@@ -11,7 +11,7 @@ import {
   COLS,
   isLake,
 } from "./engine.js";
-import { chooseCpuMove } from "./ai.js";
+import { chooseCpuMove, deployCpuFormation } from "./ai.js";
 import { createHud } from "./hud.js";
 import { createWorld } from "./scene/world.js";
 
@@ -28,10 +28,10 @@ const world = createWorld({
 hud.applyIcons(world.icons);
 hud.renderLegend(world.icons);
 
-let state = createGame();
+let difficulty = "medium";
+let state = deployCpuFormation(createGame(), difficulty);
 let cpuThinking = false;
 let cpuTimer;
-let difficulty = "medium";
 const history = [];
 let bannerTimer;
 
@@ -166,7 +166,7 @@ function startNewCampaign() {
   clearTimeout(bannerTimer);
   cpuThinking = false;
   history.length = 0;
-  state = createGame();
+  state = deployCpuFormation(createGame(), difficulty);
   hud.setCombat(null);
   world.clearMoveOrigin();
   render();
@@ -374,6 +374,12 @@ difficultyButtons.forEach((button) => {
     difficultyButtons.forEach((option) => {
       option.setAttribute("aria-pressed", String(option === button));
     });
+    // The opening formation depends on how carefully the CPU is playing, so
+    // a change made before the battle starts redeploys it.
+    if (state.phase === "deploy") {
+      state = deployCpuFormation(state, difficulty);
+      render();
+    }
   });
 });
 

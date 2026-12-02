@@ -1,6 +1,126 @@
-import { getLegalMoves, RANKS } from "./engine.js";
+import { COLS, getLegalMoves, RANKS, shuffle } from "./engine.js";
 
 const STRENGTH = (rank) => (rank ? RANKS[rank].strength : null);
+
+/* ------------------------------------------------------------ deployment -- */
+
+const CPU_ZONE_ROWS = [0, 1, 2, 3];
+const CPU_BACK_ROW = 0;
+/** The two open columns that run down the middle of the board, between the lakes. */
+const CENTRAL_COLUMNS = [4, 5];
+/**
+ * The front open row: the CPU's forward rank, sitting directly in front of
+ * the lakes. No strategy puts the flag here, because no plan of play
+ * survives a flag that is that easy to walk to.
+ */
+const FRONT_OPEN_ROW = 3;
+
+/**
+ * How each difficulty hides the flag.
+ *
+ * The rows a strategy may use, whether it keeps out of the open channel
+ * down the middle, how strongly it prefers a corner, and what it sets
+ * beside the flag to guard it.
+ */
+const FLAG_STRATEGIES = {
+  easy: { rows: [0, 1, 2], avoidChannel: false, cornerWeight: 0, bombs: 0, marshal: false },
+  medium: { rows: [0, 1], avoidChannel: true, cornerWeight: 0, bombs: 1, marshal: false },
+  hard: { rows: [0], avoidChannel: true, cornerWeight: 3, bombs: 2, marshal: true },
+};
+
+/**
+ * Flag squares for a strategy, safest first.
+ *
+ * The flag never moves, so wherever it sits is the square the player has to
+ * find. The official advice is to keep it back and ring it with bombs, and
+ * the open channel down the middle is the last place it should ever be:
+ * that is the road a Scout takes.
+ */
+function flagSquares(strategy) {
+  const squares = [];
+  for (const row of strategy.rows) {
+    if (row === FRONT_OPEN_ROW) continue;
+    for (let col = 0; col < COLS; col += 1) {
+      if (strategy.avoidChannel && CENTRAL_COLUMNS.includes(col)) continue;
+      const corner = row === CPU_BACK_ROW && (col === 0 || col === COLS - 1);
+      const weight = corner ? strategy.cornerWeight || 1 : 1;
+      for (let i = 0; i < weight; i += 1) squares.push({ row, col });
+    }
+  }
+  return squares;
+}
+
+/** Squares around the flag that a protector can sit on, best first. */
+function protectorSquares(flagSquare) {
+  const { row, col } = flagSquare;
+  const inZone = (square) =>
+    CPU_ZONE_ROWS.includes(square.row) && square.col >= 0 && square.col < COLS;
+  return {
+    adjacent: [
+      { row: row + 1, col },
+      { row, col: col - 1 },
+      { row, col: col + 1 },
+    ].filter(inZone),
+    screen: [{ row: row + 2, col }].filter(inZone),
+  };
+}
+
+/**
+ * Place the CPU's flag and its protectors before the battle starts.
+ *
+ * The flag is the whole game, so each difficulty hides it according to its
+ * own strategy. An Easy opponent drops it wherever it lands, a Medium one
+ * tucks it into the back two rows behind a bomb, and a Hard one prefers a
+ * corner and brings two bombs and the Marshal along to guard it. None of
+ * them puts it in the front open row.
+ */
+export function deployCpuFormation(state, difficulty = "medium", random = Math.random) {
+  const strategy = FLAG_STRATEGIES[difficulty] ?? FLAG_STRATEGIES.medium;
+  const next = { ...state, units: state.units.map((unit) => ({ ...unit })) };
+  const cpu = next.units.filter((unit) => unit.owner === "cpu");
+  const flag = cpu.find((unit) => unit.rank === "flag");
+  if (!flag) return next;
+
+  const squares = flagSquares(strategy);
+  const flagSquare = squares[Math.floor(random() * squares.length)];
+  const { adjacent, screen } = protectorSquares(flagSquare);
+
+  const bombs = cpu.filter((unit) => unit.rank === "bomb");
+  const bombCount = strategy.bombs;
+  const marshal = strategy.marshal ? cpu.find((unit) => unit.rank === "marshal") : null;
+
+  const placed = new Map([[flag, flagSquare]]);
+  adjacent.slice(0, bombCount).forEach((square, index) => placed.set(bombs[index], square));
+  if (marshal) {
+    const square = adjacent[bombCount] ?? screen[0] ?? null;
+    if (square) placed.set(marshal, square);
+  }
+
+  const taken = new Set([...placed.values()].map((square) => `${square.row},${square.col}`));
+  const freeSquares = shuffle(
+    CPU_ZONE_ROWS.flatMap((row) => Array.from({ length: COLS }, (_, col) => ({ row, col }))).filter(
+      (square) => !taken.has(`${square.row},${square.col}`),
+    ),
+    random,
+  );
+
+  const placedIds = new Set(placed.keys());
+  const rest = shuffle(
+    cpu.filter((unit) => !placedIds.has(unit)),
+    random,
+  );
+
+  for (const [unit, square] of placed) {
+    unit.row = square.row;
+    unit.col = square.col;
+  }
+  rest.forEach((unit, index) => {
+    unit.row = freeSquares[index].row;
+    unit.col = freeSquares[index].col;
+  });
+
+  return next;
+}
 
 function chooseEasy(options, random) {
   return options[Math.floor(random() * options.length)];
