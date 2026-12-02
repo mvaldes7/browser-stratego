@@ -40,6 +40,7 @@ const newGameButton = document.querySelector("#new-game");
 const resetCameraButton = document.querySelector("#reset-camera");
 const reportToggle = document.querySelector("#report-toggle");
 const reportClose = document.querySelector("#report-close");
+const legendToggle = document.querySelector("#legend-toggle");
 const undoButton = document.querySelector("#undo");
 const difficultyButtons = [...document.querySelectorAll("[data-difficulty]")];
 
@@ -365,6 +366,7 @@ resetCameraButton.addEventListener("click", () => world.resetCamera());
 
 reportToggle.addEventListener("click", () => hud.toggleDrawer());
 reportClose.addEventListener("click", () => hud.toggleDrawer(false));
+legendToggle.addEventListener("click", () => hud.toggleLegend());
 
 difficultyButtons.forEach((button) => {
   button.addEventListener("click", () => {

@@ -251,25 +251,42 @@ button:focus-visible, a:focus-visible {
 .card-player-text strong { color: #fff6e4; font-size: 19px; font-weight: 600; }
 .card-player-text small { color: #e8d9bd; font-size: 12px; }
 
-/* Capture trays count the bombs and flags each side has taken. */
+/* Capture cards break down the pieces each side has taken. */
 
-.capture-rows { margin: 0; padding: 6px 11px 7px; list-style: none; }
-.capture-rows li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 0;
-  font-size: 15px;
+.capture-tally {
+  margin: 0;
+  padding: 6px 11px 4px;
+  color: var(--quiet);
+  font-size: 12px;
 }
-.capture-glyph { width: 18px; height: 18px; background-position: center; background-repeat: no-repeat; background-size: contain; }
-.capture-count { color: #f4e6cb; font-size: 15px; }
-
-.rail-left .glyph-bomb { background-image: var(--glyph-bomb-red); }
-.rail-left .glyph-flag { background-image: var(--glyph-flag-red); }
-.rail-right .glyph-bomb { background-image: var(--glyph-bomb-blue); }
-.rail-right .glyph-flag { background-image: var(--glyph-flag-blue); }
+.capture-total { color: #f4e6cb; font-size: 15px; font-weight: 700; }
+.capture-list-rail { padding: 0 11px 9px; }
+.capture-more { align-self: center; color: var(--quiet); font-size: 11px; }
 
 /* --------------------------------------------------------------- legend */
+
+.legend-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 11px 6px;
+  border: 0;
+  border-bottom: 1px solid rgba(227, 184, 113, 0.2);
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.legend-toggle:hover { color: var(--gold-bright); }
+.legend-chevron { font-size: 11px; transition: transform 160ms ease; }
+.card-legend.is-collapsed .legend-chevron { transform: rotate(-90deg); }
+.card-legend.is-collapsed .legend-list { display: none; }
 
 .legend-list { margin: 0; padding: 6px 11px 7px; list-style: none; }
 .legend-list li {

@@ -45,10 +45,8 @@
         </section>
         <section class="card card-captured" aria-labelledby="captures-you-title">
           <h2 id="captures-you-title">Captured</h2>
-          <ul class="capture-rows">
-            <li><span class="capture-glyph glyph-bomb" aria-hidden="true"></span><span class="capture-count" id="you-bombs">0</span></li>
-            <li><span class="capture-glyph glyph-flag" aria-hidden="true"></span><span class="capture-count" id="you-flags">0</span></li>
-          </ul>
+          <p class="capture-tally"><span id="you-total" class="capture-total">0</span> <span id="you-tally-label">pieces taken</span></p>
+          <span id="you-captures" class="capture-list capture-list-rail"></span>
         </section>
       </aside>
 
@@ -59,13 +57,14 @@
         </section>
         <section class="card card-captured" aria-labelledby="captures-cpu-title">
           <h2 id="captures-cpu-title">Captured</h2>
-          <ul class="capture-rows">
-            <li><span class="capture-glyph glyph-bomb" aria-hidden="true"></span><span class="capture-count" id="cpu-bombs">0</span></li>
-            <li><span class="capture-glyph glyph-flag" aria-hidden="true"></span><span class="capture-count" id="cpu-flags">0</span></li>
-          </ul>
+          <p class="capture-tally"><span id="cpu-total" class="capture-total">0</span> <span id="cpu-tally-label">pieces taken</span></p>
+          <span id="cpu-captures" class="capture-list capture-list-rail"></span>
         </section>
-        <section class="card card-legend" aria-labelledby="legend-title">
-          <h2 id="legend-title">Rank Legend</h2>
+        <section class="card card-legend is-collapsed" id="legend-card" aria-labelledby="legend-title">
+          <button id="legend-toggle" class="legend-toggle" type="button" aria-expanded="false" aria-controls="rank-legend">
+            <span id="legend-title">Rank Legend</span>
+            <span class="legend-chevron" aria-hidden="true">▾</span>
+          </button>
           <ul id="rank-legend" class="legend-list"></ul>
         </section>
       </aside>
