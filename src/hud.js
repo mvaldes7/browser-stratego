@@ -9,6 +9,8 @@
 import { RANKS } from "./engine.js";
 
 const RANK_ORDER = Object.keys(RANKS);
+/** How many captured pieces the rail cards show before deferring to the Report. */
+const RAIL_CAPTURES = 16;
 
 function toDataUrl(canvas) {
   return `url("${canvas.toDataURL()}")`;
@@ -21,15 +23,19 @@ export function createHud(documentRef = document) {
     portraitRed: $("#portrait-red"),
     portraitBlue: $("#portrait-blue"),
     portraitStatus: $("#portrait-status"),
-    youBombs: $("#you-bombs"),
-    youFlags: $("#you-flags"),
-    cpuBombs: $("#cpu-bombs"),
-    cpuFlags: $("#cpu-flags"),
+    youTotal: $("#you-total"),
+    youTallyLabel: $("#you-tally-label"),
+    cpuTotal: $("#cpu-total"),
+    cpuTallyLabel: $("#cpu-tally-label"),
+    youCaptures: $("#you-captures"),
+    cpuCaptures: $("#cpu-captures"),
     rankLegend: $("#rank-legend"),
+    legendToggle: $("#legend-toggle"),
+    legendCard: $("#legend-card"),
     forceSummary: $("#force-summary"),
     forceCount: $("#force-count"),
-    playerCaptures: $("#player-captures"),
-    cpuCaptures: $("#cpu-captures"),
+    drawerPlayerCaptures: $("#player-captures"),
+    drawerCpuCaptures: $("#cpu-captures"),
     battleLog: $("#battle-log"),
     statusTitle: $("#status-title"),
     statusCopy: $("#status-copy"),
@@ -49,12 +55,6 @@ export function createHud(documentRef = document) {
 
   function applyIcons(icons) {
     if (!icons) return;
-    const root = documentRef.documentElement;
-    root.style.setProperty("--glyph-bomb-red", toDataUrl(icons.bombRed));
-    root.style.setProperty("--glyph-flag-red", toDataUrl(icons.flagRed));
-    root.style.setProperty("--glyph-bomb-blue", toDataUrl(icons.bombBlue));
-    root.style.setProperty("--glyph-flag-blue", toDataUrl(icons.flagBlue));
-
     elements.portraitRed.style.backgroundImage = toDataUrl(icons.soldierRed);
     elements.portraitBlue.style.backgroundImage = toDataUrl(icons.soldierBlue);
   }
@@ -94,16 +94,18 @@ export function createHud(documentRef = document) {
     const you = casualtiesOf(state, "player");
     const cpu = casualtiesOf(state, "cpu");
 
-    elements.youBombs.textContent = String(you.filter((unit) => unit.rank === "bomb").length);
-    elements.youFlags.textContent = String(you.filter((unit) => unit.rank === "flag").length);
-    elements.cpuBombs.textContent = String(cpu.filter((unit) => unit.rank === "bomb").length);
-    elements.cpuFlags.textContent = String(cpu.filter((unit) => unit.rank === "flag").length);
+    elements.youTotal.textContent = String(you.length);
+    elements.youTallyLabel.textContent = you.length === 1 ? "piece taken" : "pieces taken";
+    elements.cpuTotal.textContent = String(cpu.length);
+    elements.cpuTallyLabel.textContent = cpu.length === 1 ? "piece taken" : "pieces taken";
 
-    fillCaptureList(elements.playerCaptures, you);
-    fillCaptureList(elements.cpuCaptures, cpu);
+    fillCaptureList(elements.youCaptures, you, RAIL_CAPTURES);
+    fillCaptureList(elements.cpuCaptures, cpu, RAIL_CAPTURES);
+    fillCaptureList(elements.drawerPlayerCaptures, you);
+    fillCaptureList(elements.drawerCpuCaptures, cpu);
   }
 
-  function fillCaptureList(root, pieces) {
+  function fillCaptureList(root, pieces, limit = Infinity) {
     root.replaceChildren();
     if (!pieces.length) {
       const empty = documentRef.createElement("span");
@@ -112,13 +114,21 @@ export function createHud(documentRef = document) {
       root.append(empty);
       return;
     }
-    for (const unit of pieces.slice(-14)) {
+    const shown = limit === Infinity ? pieces : pieces.slice(-limit);
+    for (const unit of shown) {
       const mark = documentRef.createElement("span");
       mark.className = `capture-piece capture-piece-${unit.owner === "player" ? "player" : "cpu"}`;
       mark.textContent = RANKS[unit.rank].short;
       mark.title = `${RANKS[unit.rank].name} removed in combat`;
       mark.setAttribute("aria-label", `${RANKS[unit.rank].name}, captured`);
       root.append(mark);
+    }
+    if (shown.length < pieces.length) {
+      const more = documentRef.createElement("span");
+      more.className = "capture-more";
+      more.textContent = `+${pieces.length - shown.length}`;
+      more.title = `${pieces.length - shown.length} more — open the Report for the full list`;
+      root.append(more);
     }
   }
 
@@ -183,7 +193,9 @@ export function createHud(documentRef = document) {
     elements.combatBanner.hidden = false;
   }
 
-  function setPrimary(label, { enabled = true, ready = false } = {}) {
+  function setPrimary(label, { enabled = true, ready = false, visible = true } = {}) {
+    elements.primaryAction.hidden = !visible;
+    if (!visible) return;
     elements.primaryLabel.textContent = label;
     elements.primaryAction.disabled = !enabled;
     elements.primaryAction.classList.toggle("is-ready", Boolean(ready));
@@ -199,6 +211,13 @@ export function createHud(documentRef = document) {
     const open = force ?? elements.drawer.hidden;
     elements.drawer.hidden = !open;
     elements.drawerToggle.setAttribute("aria-expanded", String(open));
+  }
+
+  /** Fold the rank legend away so it stops taking a whole column of the rail. */
+  function toggleLegend(force) {
+    const collapsed = force ?? !elements.legendCard.classList.contains("is-collapsed");
+    elements.legendCard.classList.toggle("is-collapsed", collapsed);
+    elements.legendToggle.setAttribute("aria-expanded", String(!collapsed));
   }
 
   function hideLoading() {
@@ -217,6 +236,7 @@ export function createHud(documentRef = document) {
     setPrimary,
     setUndo,
     toggleDrawer,
+    toggleLegend,
     hideLoading,
   };
 }

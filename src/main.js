@@ -4,7 +4,6 @@ import {
   getLegalMoves,
   movePiece,
   pieceAt,
-  randomizeDeployment,
   repositionUnit,
   countRanks,
   RANKS,
@@ -12,7 +11,7 @@ import {
   COLS,
   isLake,
 } from "./engine.js";
-import { chooseCpuMove } from "./ai.js";
+import { chooseCpuMove, deployCpuFormation } from "./ai.js";
 import { createHud } from "./hud.js";
 import { createWorld } from "./scene/world.js";
 
@@ -29,11 +28,10 @@ const world = createWorld({
 hud.applyIcons(world.icons);
 hud.renderLegend(world.icons);
 
-let state = createGame();
+let difficulty = "medium";
+let state = deployCpuFormation(createGame(), difficulty);
 let cpuThinking = false;
 let cpuTimer;
-let difficulty = "medium";
-let pending = null;
 const history = [];
 let bannerTimer;
 
@@ -42,9 +40,9 @@ const newGameButton = document.querySelector("#new-game");
 const resetCameraButton = document.querySelector("#reset-camera");
 const reportToggle = document.querySelector("#report-toggle");
 const reportClose = document.querySelector("#report-close");
+const legendToggle = document.querySelector("#legend-toggle");
 const undoButton = document.querySelector("#undo");
 const difficultyButtons = [...document.querySelectorAll("[data-difficulty]")];
-const cameraPadButtons = [...document.querySelectorAll("[data-camera]")];
 
 function isGameOver() {
   return state.phase === "player-won" || state.phase === "cpu-won";
@@ -79,7 +77,7 @@ function render() {
   const selected = selectedUnit();
   const legalMoves = legalMovesFor(selected);
 
-  world.sync(state, { legalMoves, selectedId: state.selectedId, pending });
+  world.sync(state, { legalMoves, selectedId: state.selectedId });
 
   hud.renderForce(state, countRanks(state));
   hud.renderCaptures(state);
@@ -96,21 +94,21 @@ function renderStatus(selected) {
         : "Select a piece, then a square in your four rows, to reposition it.",
       world.icons ? portraitFor("player") : null,
     );
-    hud.setPrimary("Begin Battle", { enabled: true });
+    hud.setPrimary("Begin Battle", { enabled: true, visible: true });
     hud.setUndo(false);
     return;
   }
 
   if (state.phase === "player-won") {
     hud.setStatus("Field Secured", "You found the flag. The opposing force is broken.", portraitFor("player"));
-    hud.setPrimary("New Campaign", { enabled: true });
+    hud.setPrimary("New Campaign", { enabled: true, visible: true });
     hud.setUndo(history.length > 0);
     return;
   }
 
   if (state.phase === "cpu-won") {
     hud.setStatus("Field Lost", "Your flag has fallen or your force can no longer move.", portraitFor("cpu"));
-    hud.setPrimary("New Campaign", { enabled: true });
+    hud.setPrimary("New Campaign", { enabled: true, visible: true });
     hud.setUndo(history.length > 0);
     return;
   }
@@ -121,22 +119,7 @@ function renderStatus(selected) {
       "The computer is moving. Watch the front — any rank revealed in combat stays visible.",
       portraitFor("cpu"),
     );
-    hud.setPrimary("Move", { enabled: false });
-    hud.setUndo(false);
-    return;
-  }
-
-  if (pending) {
-    const target = coordinateOf(pending.row, pending.col);
-    const defender = pieceAt(state, pending.row, pending.col);
-    hud.setStatus(
-      defender ? "Combat!" : "Ready to move",
-      defender
-        ? `Your ${rankLabel(selected.rank)} attacks ${target}. Press Move to commit.`
-        : `Your ${rankLabel(selected.rank)} will advance to ${target}. Press Move to commit.`,
-      portraitFor("player"),
-    );
-    hud.setPrimary("Move", { enabled: true, ready: true });
+    hud.setPrimary("", { visible: false });
     hud.setUndo(false);
     return;
   }
@@ -144,16 +127,16 @@ function renderStatus(selected) {
   if (selected) {
     hud.setStatus(
       "Your Turn",
-      `${describe(selected)} Choose a highlighted square.`,
+      `${describe(selected)} Choose a highlighted square — the move goes as soon as you click it.`,
       portraitFor("player"),
     );
-    hud.setPrimary("Move", { enabled: false });
+    hud.setPrimary("", { visible: false });
     hud.setUndo(history.length > 0);
     return;
   }
 
   hud.setStatus("Your Turn", "Select one of your pieces to see its legal moves.", portraitFor("player"));
-  hud.setPrimary("Move", { enabled: false });
+  hud.setPrimary("", { visible: false });
   hud.setUndo(history.length > 0);
 }
 
@@ -175,7 +158,6 @@ function showBanner(title, copy, hold = 3200) {
 
 function selectUnit(unit) {
   state = { ...state, selectedId: unit?.id ?? null };
-  pending = null;
   render();
 }
 
@@ -183,10 +165,10 @@ function startNewCampaign() {
   clearTimeout(cpuTimer);
   clearTimeout(bannerTimer);
   cpuThinking = false;
-  pending = null;
   history.length = 0;
-  state = createGame();
+  state = deployCpuFormation(createGame(), difficulty);
   hud.setCombat(null);
+  world.clearMoveOrigin();
   render();
 }
 
@@ -216,6 +198,8 @@ function runCpuTurn() {
   }
 
   cpuThinking = false;
+
+  if (attacker) world.showMoveOrigin(attacker.row, attacker.col, move.row, move.col);
 
   if (attacker && defender) {
     const casualties = next.casualties.slice(before.casualties.length);
@@ -265,26 +249,32 @@ function combatOutcome(casualties, defender) {
   return casualties[0]?.id === defender.id ? "attacker" : "defender";
 }
 
-function commitPendingMove() {
-  if (!pending || !state.selectedId || cpuThinking || isGameOver()) return;
+/**
+ * Move a piece and deal with whatever happens on the square it lands on.
+ *
+ * There is no confirmation step: choosing a destination is choosing the
+ * move. The combat banner still names the attack as the clash resolves, so
+ * the outcome stays legible without a second click.
+ */
+function commitMove(unitId, row, col) {
+  if (!unitId || cpuThinking || isGameOver()) return;
 
-  const unit = selectedUnit();
-  const { row, col } = pending;
+  const unit = state.units.find((candidate) => candidate.id === unitId);
+  if (!unit) return;
+
   const defender = pieceAt(state, row, col);
   const before = state;
-  const next = movePiece(state, state.selectedId, row, col);
+  const next = movePiece(state, unitId, row, col);
   if (!next) {
-    pending = null;
     render();
     return;
   }
 
   history.push(before);
   state = next;
-  pending = null;
 
-  const attacker = before.units.find((candidate) => candidate.id === unit.id);
-  const casualties = next.casualties.slice(before.casualties.length);
+  const attacker = before.units.find((candidate) => candidate.id === unitId);
+  if (attacker) world.showMoveOrigin(attacker.row, attacker.col, row, col);
 
   if (defender && attacker) {
     const casualties = next.casualties.slice(before.casualties.length);
@@ -319,7 +309,7 @@ function undoMove() {
   clearTimeout(bannerTimer);
   hud.setCombat(null);
   state = history.pop();
-  pending = null;
+  world.clearMoveOrigin();
   render();
 }
 
@@ -346,16 +336,7 @@ world.onSquareClick(({ row, col }) => {
   if (selected) {
     const isLegal = legalMovesFor(selected).some((move) => move.row === row && move.col === col);
     if (isLegal) {
-      pending = { row, col };
-      const defender = pieceAt(state, row, col);
-      if (defender) {
-        showBanner(
-          "Combat!",
-          `Your ${rankLabel(selected.rank)} attacks…`,
-          60000,
-        );
-      }
-      render();
+      commitMove(selected.id, row, col);
       return;
     }
   }
@@ -365,21 +346,18 @@ world.onSquareClick(({ row, col }) => {
     return;
   }
 
-  if (selected || pending) selectUnit(null);
+  if (selected) selectUnit(null);
 });
 
 primaryAction.addEventListener("click", () => {
   if (state.phase === "deploy") {
     state = beginBattle(state);
-    pending = null;
     render();
     return;
   }
   if (isGameOver()) {
     startNewCampaign();
-    return;
   }
-  commitPendingMove();
 });
 
 undoButton.addEventListener("click", undoMove);
@@ -388,6 +366,7 @@ resetCameraButton.addEventListener("click", () => world.resetCamera());
 
 reportToggle.addEventListener("click", () => hud.toggleDrawer());
 reportClose.addEventListener("click", () => hud.toggleDrawer(false));
+legendToggle.addEventListener("click", () => hud.toggleLegend());
 
 difficultyButtons.forEach((button) => {
   button.addEventListener("click", () => {
@@ -395,27 +374,17 @@ difficultyButtons.forEach((button) => {
     difficultyButtons.forEach((option) => {
       option.setAttribute("aria-pressed", String(option === button));
     });
-  });
-});
-
-cameraPadButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    const direction = button.dataset.camera;
-    if (direction === "reset") world.resetCamera();
-    else world.nudgeCamera(direction);
+    // The opening formation depends on how carefully the CPU is playing, so
+    // a change made before the battle starts redeploys it.
+    if (state.phase === "deploy") {
+      state = deployCpuFormation(state, difficulty);
+      render();
+    }
   });
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    pending = null;
-    selectUnit(null);
-    return;
-  }
-  if (event.key === "Enter" && pending) {
-    event.preventDefault();
-    commitPendingMove();
-  }
+  if (event.key === "Escape") selectUnit(null);
 });
 
 /* -------------------------------------------------------------- boot -- */
@@ -430,7 +399,6 @@ if (import.meta.env?.DEV) {
   window.__stratego = {
     world,
     getState: () => state,
-    getPending: () => pending,
     legalMovesFor: (id) => getLegalMoves(state, id),
   };
 }

@@ -12,6 +12,7 @@ import { RANKS } from "../engine.js";
 import {
   grassCanvas,
   legendIconCanvas,
+  moveArrowCanvas,
   normalMapFromHeight,
   numeralCanvas,
   rankDecalCanvas,
@@ -58,7 +59,7 @@ export function createMaterialLibrary(renderer) {
   });
   const boardWoodMap = track(texture(boardWoodCanvas));
   const boardWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(boardWoodCanvas), 512, 0.22), { srgb: false }),
+    texture(normalMapFromHeight(heightFromCanvas(boardWoodCanvas), 512, 0.15), { srgb: false }),
   );
 
   const tableWoodCanvas = woodCanvas({
@@ -72,7 +73,7 @@ export function createMaterialLibrary(renderer) {
   });
   const tableWoodMap = track(texture(tableWoodCanvas));
   const tableWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(tableWoodCanvas), 512, 0.18), { srgb: false }),
+    texture(normalMapFromHeight(heightFromCanvas(tableWoodCanvas), 512, 0.12), { srgb: false }),
   );
 
   /* ------------------------------------------------------------ grass -- */
@@ -93,6 +94,10 @@ export function createMaterialLibrary(renderer) {
   /* ----------------------------------------------------------- stone -- */
 
   const stoneMap = track(texture(stoneCanvas({ size: 512 })));
+
+  /* ------------------------------------------------------- move arrow -- */
+
+  const moveArrowMap = track(texture(moveArrowCanvas()));
 
   /* -------------------------------------------------------- materials -- */
 
@@ -190,13 +195,13 @@ export function createMaterialLibrary(renderer) {
         blending: THREE.AdditiveBlending,
       }),
     ),
-    highlightPending: track(
+    moveArrow: track(
       new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+        map: moveArrowMap,
         transparent: true,
-        opacity: 0.6,
+        opacity: 0.88,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
       }),
     ),
     selectionRing: track(

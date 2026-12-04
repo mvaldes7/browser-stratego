@@ -251,25 +251,42 @@ button:focus-visible, a:focus-visible {
 .card-player-text strong { color: #fff6e4; font-size: 19px; font-weight: 600; }
 .card-player-text small { color: #e8d9bd; font-size: 12px; }
 
-/* Capture trays count the bombs and flags each side has taken. */
+/* Capture cards break down the pieces each side has taken. */
 
-.capture-rows { margin: 0; padding: 6px 11px 7px; list-style: none; }
-.capture-rows li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 2px 0;
-  font-size: 15px;
+.capture-tally {
+  margin: 0;
+  padding: 6px 11px 4px;
+  color: var(--quiet);
+  font-size: 12px;
 }
-.capture-glyph { width: 18px; height: 18px; background-position: center; background-repeat: no-repeat; background-size: contain; }
-.capture-count { color: #f4e6cb; font-size: 15px; }
-
-.rail-left .glyph-bomb { background-image: var(--glyph-bomb-red); }
-.rail-left .glyph-flag { background-image: var(--glyph-flag-red); }
-.rail-right .glyph-bomb { background-image: var(--glyph-bomb-blue); }
-.rail-right .glyph-flag { background-image: var(--glyph-flag-blue); }
+.capture-total { color: #f4e6cb; font-size: 15px; font-weight: 700; }
+.capture-list-rail { padding: 0 11px 9px; }
+.capture-more { align-self: center; color: var(--quiet); font-size: 11px; }
 
 /* --------------------------------------------------------------- legend */
+
+.legend-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 11px 6px;
+  border: 0;
+  border-bottom: 1px solid rgba(227, 184, 113, 0.2);
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+.legend-toggle:hover { color: var(--gold-bright); }
+.legend-chevron { font-size: 11px; transition: transform 160ms ease; }
+.card-legend.is-collapsed .legend-chevron { transform: rotate(-90deg); }
+.card-legend.is-collapsed .legend-list { display: none; }
 
 .legend-list { margin: 0; padding: 6px 11px 7px; list-style: none; }
 .legend-list li {
@@ -283,69 +300,6 @@ button:focus-visible, a:focus-visible {
 .legend-badge { width: 18px; height: 18px; background-position: center; background-repeat: no-repeat; background-size: contain; opacity: 0.95; }
 .legend-name { color: #ecdcbe; white-space: nowrap; }
 .legend-strength { color: var(--gold); font-size: 11px; }
-
-/* ----------------------------------------------------------- camera pad */
-
-.camera-pad {
-  position: absolute;
-  z-index: 10;
-  left: 26px;
-  bottom: 172px;
-  display: grid;
-  grid-template-columns: repeat(3, 38px);
-  grid-template-rows: repeat(3, 38px);
-  place-items: center;
-  padding: 6px;
-  border: 1px solid var(--edge);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, rgba(38, 26, 16, 0.92), rgba(10, 6, 4, 0.94));
-  box-shadow: var(--shadow), inset 0 1px rgba(255, 226, 170, 0.12);
-}
-
-.camera-pad button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #e5cfa6;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-
-.camera-pad button:hover { background: rgba(227, 184, 113, 0.16); color: var(--gold-bright); }
-.camera-pad button[data-camera="up"] { grid-area: 1 / 2; }
-.camera-pad button[data-camera="left"] { grid-area: 2 / 1; }
-.camera-pad button[data-camera="right"] { grid-area: 2 / 3; }
-.camera-pad button[data-camera="down"] { grid-area: 3 / 2; }
-
-.camera-pad-knob {
-  grid-area: 2 / 2;
-  width: 22px;
-  height: 22px;
-  border: 1px solid rgba(255, 226, 170, 0.35);
-  border-radius: 50%;
-  background: radial-gradient(circle at 36% 30%, #f6e2bb, #8a6b39 70%, #4a3517);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
-}
-
-.camera-pad-reset {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: auto !important;
-  height: auto !important;
-  padding: 4px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: rgba(12, 8, 5, 0.86);
-  font-size: 12px !important;
-  white-space: nowrap;
-}
 
 /* ---------------------------------------------------------- status card */
 
@@ -451,6 +405,7 @@ button:focus-visible, a:focus-visible {
 
 .gold-button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
 .gold-button:disabled { opacity: 0.42; cursor: default; filter: saturate(0.5); }
+.gold-button[hidden] { display: none; }
 .gold-button-arrow { font-size: 26px; line-height: 1; }
 
 /* Ready state: a pending move is waiting for confirmation. */
@@ -608,7 +563,6 @@ button:focus-visible, a:focus-visible {
   .card-player-text small { font-size: 11px; }
   .legend-list li { grid-template-columns: 18px 1fr auto; font-size: 11px; }
   .legend-badge { width: 16px; height: 16px; }
-  .camera-pad { bottom: 150px; transform: scale(0.86); transform-origin: bottom left; }
   .status-card { width: 270px; padding: 9px 12px; }
   .status-text strong { font-size: 18px; }
   .status-text small { font-size: 11px; }
@@ -625,7 +579,6 @@ button:focus-visible, a:focus-visible {
   .card-legend { display: none; }
   .status-card { right: 12px; left: 12px; bottom: 84px; width: auto; }
   .action-cluster { right: 12px; bottom: 16px; }
-  .camera-pad { display: none; }
   .combat-banner { bottom: 152px; }
   .difficulty-label { display: none; }
   .pill { padding: 6px 11px; font-size: 12px; }

@@ -26,7 +26,9 @@ function homeCamera(camera) {
   const aspect = Math.max(0.4, camera.aspect);
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-  const margin = 1.3;
+  // A tight margin keeps the board filling the frame rather than floating in
+  // a sea of tabletop.
+  const margin = 0.45;
 
   const halfSpan = BOARD_HALF + margin;
   const nearOffset = BOARD_HALF * Math.cos(BOARD_PITCH);
@@ -85,8 +87,11 @@ export function createWorld({ container, rows, cols, isLake }) {
   controls.enablePan = false;
   controls.minDistance = 10;
   controls.maxDistance = 40;
-  controls.minPolarAngle = 0.18;
-  controls.maxPolarAngle = 1.32;
+  // The camera may tilt through about 45 degrees in total, centred on the
+  // home pitch of 37.8 degrees above the table. Anything wider shows off the
+  // whole tabletop and loses the sense of sitting at the board.
+  controls.minPolarAngle = 0.52;
+  controls.maxPolarAngle = 1.31;
   controls.rotateSpeed = 0.65;
   controls.zoomSpeed = 0.8;
 
@@ -139,6 +144,16 @@ export function createWorld({ container, rows, cols, isLake }) {
   const selectionOutline = createSelectionOutline(library.materials.selectionRing);
   scene.add(selectionOutline);
 
+  // A small arrow that marks the square a piece moved from.
+  const arrowGeometry = new THREE.PlaneGeometry(1, 1);
+  arrowGeometry.rotateX(-Math.PI / 2);
+  const moveOrigin = new THREE.Mesh(arrowGeometry, library.materials.moveArrow);
+  moveOrigin.name = "moveOrigin";
+  moveOrigin.position.y = 0.026;
+  moveOrigin.renderOrder = 1;
+  moveOrigin.visible = false;
+  scene.add(moveOrigin);
+
   /* ---------------------------------------------------- highlights -- */
 
   const highlightGeometry = new THREE.PlaneGeometry(CELL * 0.92, CELL * 0.92);
@@ -165,6 +180,38 @@ export function createWorld({ container, rows, cols, isLake }) {
   function clearMarkers() {
     clearHighlights();
     selectionOutline.visible = false;
+  }
+
+  /**
+   * Mark the square a piece left. The arrow's tail sits on the origin and its
+   * head points along the travel, so a Scout that crossed the board draws a
+   * line back to where it started.
+   */
+  function showMoveOrigin(fromRow, fromCol, toRow, toCol) {
+    const fromX = worldX(fromCol, cols);
+    const fromZ = worldZ(fromRow, rows);
+    const dx = worldX(toCol, cols) - fromX;
+    const dz = worldZ(toRow, rows) - fromZ;
+    const distance = Math.hypot(dx, dz);
+    if (!distance) {
+      moveOrigin.visible = false;
+      return;
+    }
+
+    // Stop short of the destination so the piece does not cover the head.
+    const length = Math.max(0.3, distance - 0.45);
+    const ux = dx / distance;
+    const uz = dz / distance;
+
+    moveOrigin.position.set(fromX + ux * (length / 2), 0.026, fromZ + uz * (length / 2));
+    moveOrigin.rotation.set(0, Math.atan2(-ux, -uz), 0);
+    moveOrigin.scale.set(CELL * 0.42, length, 1);
+    moveOrigin.visible = true;
+  }
+
+  /** Take the move marker off the board. */
+  function clearMoveOrigin() {
+    moveOrigin.visible = false;
   }
 
   /* -------------------------------------------------------- tweens -- */
@@ -295,7 +342,7 @@ export function createWorld({ container, rows, cols, isLake }) {
 
   let lastState = null;
 
-  function sync(state, { legalMoves = [], selectedId = null, pending = null } = {}) {
+  function sync(state, { legalMoves = [], selectedId = null } = {}) {
     lastState = state;
     const alive = new Set(state.units.map((unit) => unit.id));
 
@@ -337,14 +384,6 @@ export function createWorld({ container, rows, cols, isLake }) {
       mesh.position.set(worldX(move.col, cols), 0.03, worldZ(move.row, rows));
       mesh.visible = true;
     });
-
-    // The destination waiting for confirmation.
-    if (pending) {
-      const mesh = ensureHighlight(legalMoves.length);
-      mesh.material = library.materials.highlightPending;
-      mesh.position.set(worldX(pending.col, cols), 0.032, worldZ(pending.row, rows));
-      mesh.visible = true;
-    }
   }
 
   /** Push a unit's visibility (revealed rank) into the scene without a full sync. */
@@ -406,20 +445,6 @@ export function createWorld({ container, rows, cols, isLake }) {
     controls.target.copy(home.target);
     controls.update();
     cameraIsHome = true;
-  }
-
-  /** Nudge the camera around the board, used by the on-screen D-pad. */
-  function nudgeCamera(direction) {
-    cameraIsHome = false;
-    const offset = camera.position.clone().sub(controls.target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    if (direction === "left") spherical.theta -= 0.16;
-    if (direction === "right") spherical.theta += 0.16;
-    if (direction === "up") spherical.phi -= 0.11;
-    if (direction === "down") spherical.phi += 0.11;
-    spherical.phi = THREE.MathUtils.clamp(spherical.phi, controls.minPolarAngle, controls.maxPolarAngle);
-    camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical));
-    controls.update();
   }
 
   /* --------------------------------------------------------- loop -- */
@@ -503,9 +528,10 @@ export function createWorld({ container, rows, cols, isLake }) {
     sync,
     refresh,
     clearMarkers,
+    showMoveOrigin,
+    clearMoveOrigin,
     playCombat,
     resetCamera,
-    nudgeCamera,
     start,
     resize,
     dispose,

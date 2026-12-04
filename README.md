@@ -37,15 +37,15 @@ npm run check
 1. Select one of your pieces, then another square in your four deployment rows to
    reposition it. **Begin Battle** starts the match.
 2. On your turn, select one of your pieces. Its legal destinations light up.
-3. Click a highlighted square to choose the destination. The status card and the
-   combat banner describe the move.
-4. Press **Move** (or Enter) to commit it. The round button beside it undoes the
-   last move you made.
+3. Click a highlighted square to move there. The move goes as soon as you click
+   it, and the combat banner names the attack as the clash resolves.
+4. The round button at the bottom right undoes the last move you made.
 5. Scouts can move farther in a straight line, Bombs and the Flag cannot move, and
    the blue water shoals block movement. Press Escape to cancel a selection.
 
-The camera can be dragged to orbit the board, scrolled to zoom, or nudged with the
-D-pad in the lower left. **Reset Camera** returns to the default view.
+The camera is dragged to orbit the board and scrolled to zoom. **Reset Camera**
+returns to the default view, which is limited to about 45 degrees of tilt so the
+board always fills the frame.
 
 ## Layout
 
