@@ -110,7 +110,7 @@ function renderStatus(selected) {
   if (cpuThinking || state.turn === "cpu") {
     hud.setStatus(
       "Opposing Turn",
-      "The computer is moving. Watch the front — any rank revealed in combat stays visible.",
+      "The computer is moving. Watch the front — a rank exposed in combat is shown for a moment, then hidden again.",
       portraitFor("cpu"),
     );
     hud.setPrimary("", { visible: false });
@@ -163,6 +163,7 @@ function startNewCampaign() {
   state = deployCpuFormation(createGame(), difficulty);
   hud.setCombat(null);
   world.clearMoveOrigin();
+  world.clearReveals();
   render();
 }
 
@@ -230,10 +231,15 @@ function scheduleCpuTurn() {
 
 /* ------------------------------------------------------- move commit -- */
 
-/** Push the freshly revealed ranks into the scene before the clash plays. */
+/**
+ * Put the freshly revealed ranks on show for a moment.
+ *
+ * Combat exposes both ranks so the clash can be read. The board then hides
+ * them again, so the information has to be shown rather than merely recorded.
+ */
 function revealCombatants(...units) {
   for (const unit of units) {
-    if (unit) world.refresh({ ...unit, revealed: true });
+    if (unit) world.refresh({ ...unit, revealed: true }, { reveal: true });
   }
 }
 

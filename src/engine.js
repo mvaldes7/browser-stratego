@@ -1,6 +1,16 @@
 export const ROWS = 10;
 export const COLS = 10;
 
+/**
+ * How long a rank stays on the board after a combat reveals it, in
+ * milliseconds.
+ *
+ * A revealed piece is shown so the clash can be read, then goes back to
+ * being an unknown shape. A piece that was captured keeps its rank in the
+ * capture tray, so the information is not lost, only hidden.
+ */
+export const REVEAL_DURATION = 2800;
+
 export const RANKS = {
   marshal: { key: "marshal", name: "Marshal", short: "10", strength: 10, count: 1 },
   general: { key: "general", name: "General", short: "9", strength: 9, count: 1 },
