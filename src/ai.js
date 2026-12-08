@@ -1,4 +1,4 @@
-import { COLS, getLegalMoves, RANKS, shuffle } from "./engine.js";
+import { COLS, getLegalMoves, RANKS, resolveBattle, shuffle } from "./engine.js";
 
 const STRENGTH = (rank) => (rank ? RANKS[rank].strength : null);
 
@@ -122,10 +122,88 @@ export function deployCpuFormation(state, difficulty = "medium", random = Math.r
   return next;
 }
 
-function chooseEasy(options, random) {
-  return options[Math.floor(random() * options.length)];
+/* ------------------------------------------------------------- memory -- */
+
+/**
+ * How well the CPU holds on to what it has seen.
+ *
+ * `forget` is the share of the ranks it lets slip, and `fragile` lists the
+ * ranks it is likelier to lose track of — the bombs and the Marshal, whose
+ * loss would matter most.
+ */
+const MEMORY = {
+  hard: { forget: 0, fragile: [] },
+  medium: { forget: 0.15, fragile: ["bomb"] },
+  easy: { forget: 0.5, fragile: ["bomb", "marshal"] },
+};
+
+/** How much likelier a fragile rank is to be forgotten. */
+const FRAGILE_BIAS = 0.35;
+
+/**
+ * A stable number for a piece.
+ *
+ * The CPU forgets the same pieces every time it looks at them, rather than
+ * remembering and unremembering them from turn to turn.
+ */
+function memoryHash(id) {
+  let hash = 2166136261;
+  for (let index = 0; index < id.length; index += 1) {
+    hash ^= id.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) / 4294967296;
 }
 
+/**
+ * What the CPU remembers of the player's force.
+ *
+ * A rank exposed in combat is written down, but a CPU only holds on to it
+ * as well as its difficulty allows. A hard one keeps every rank it has
+ * seen and plays around what it knows; a medium one lets the occasional
+ * piece slip; an easy one forgets badly, and often loses track of the bombs
+ * and the Marshal that would matter most.
+ *
+ * A piece that died in front of the CPU was seen to die, so its rank is
+ * never in doubt.
+ */
+export function cpuMemory(state, difficulty = "medium") {
+  const rules = MEMORY[difficulty] ?? MEMORY.medium;
+  const known = new Map();
+
+  for (const unit of state.units) {
+    if (unit.owner !== "player" || !unit.revealed) continue;
+    const threshold =
+      rules.forget + (rules.fragile.includes(unit.rank) ? FRAGILE_BIAS : 0);
+    if (threshold > 0 && memoryHash(`${difficulty}:${unit.rank}:${unit.id}`) < threshold) continue;
+    known.set(unit.id, unit.rank);
+  }
+
+  for (const casualty of state.casualties ?? []) {
+    if (casualty.owner === "player" && casualty.capturedBy !== "player") {
+      known.set(casualty.id, casualty.rank);
+    }
+  }
+
+  return known;
+}
+
+/**
+ * The easy CPU plays on instinct rather than on plan, but it is not blind.
+ * It will not walk into a piece it remembers is stronger than its own, so
+ * the better it remembers, the more often that saves it.
+ */
+function chooseEasy(options, random) {
+  const safe = options.filter((option) => !wouldLose(option.unit.rank, option.targetRank));
+  const pool = safe.length ? safe : options;
+  return pool[Math.floor(random() * pool.length)];
+}
+
+/** Would this fight be lost, on the engine's own rules? */
+function wouldLose(attackerRank, defenderRank) {
+  if (!defenderRank) return false;
+  return resolveBattle({ rank: attackerRank }, { rank: defenderRank }).winner === "defender";
+}
 function scoreMedium(option, random) {
   let score = random() * 1.8;
   const forward = option.row - option.unit.row;
@@ -162,6 +240,10 @@ export function chooseCpuMove(state, difficulty = "medium", random = Math.random
     (unit) => unit.owner === "cpu" && unit.rank !== "bomb" && unit.rank !== "flag",
   );
   const playerPieces = state.units.filter((unit) => unit.owner === "player");
+  // What the CPU remembers of the player's ranks, which is what feeds its
+  // choices. It is not the same as what the board has shown: a hard CPU keeps
+  // everything it has seen, an easy one has already forgotten half of it.
+  const memory = cpuMemory(state, difficulty);
   const options = [];
 
   for (const unit of cpuPieces) {
@@ -172,7 +254,7 @@ export function chooseCpuMove(state, difficulty = "medium", random = Math.random
         target,
         row: move.row,
         col: move.col,
-        targetRank: target?.revealed ? target.rank : null,
+        targetRank: memory.get(target?.id) ?? null,
       });
     }
   }

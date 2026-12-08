@@ -190,7 +190,13 @@ export function repositionUnit(state, unitId, row, col) {
   return next;
 }
 
-function resolveBattle(attacker, defender) {
+/**
+ * Who wins a fight between two ranks.
+ *
+ * The AI asks the engine this rather than working it out for itself, so the
+ * CPU and the rules always agree about bombs, miners and spies.
+ */
+export function resolveBattle(attacker, defender) {
   if (defender.rank === "flag") return { winner: "attacker", flagCaptured: true };
   if (defender.rank === "bomb") {
     return { winner: attacker.rank === "miner" ? "attacker" : "defender", flagCaptured: false };
