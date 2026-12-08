@@ -16,7 +16,7 @@ Provide a complete, playable 3D Stratego game in the browser. Success means a pl
 
 ## Positioning
 
-The product presents Stratego as a playable 3D tabletop experience, with CPU piece ranks kept hidden from the player.
+The product presents Stratego as a playable 3D tabletop experience, with CPU piece ranks kept hidden from the player. The board stands on a table in a room with a wooden floor.
 
 ## Operating Context
 

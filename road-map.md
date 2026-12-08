@@ -134,10 +134,11 @@ until they are decided.
   with matchmaking. The cost and shape differ enormously, so no groundwork is
   being laid until the target is chosen. The libraries surveyed above are the
   starting shortlist when that decision is made.
-- **Art direction.** The board now uses photographic CC0 materials and the asset
-  pipeline is adopted. The pieces are still moulded geometry; hand-authored GLB
-  pieces would raise the ceiling further, and the assets section above is where
-  that work would be tracked.
+- **Art direction.** The board now uses photographic CC0 materials, stands on a
+  table in a room with a wooden floor, and the asset pipeline is adopted. The
+  pieces are still moulded geometry; hand-authored GLB pieces would raise the
+  ceiling further, and the assets section above is where that work would be
+  tracked.
 - **Accounts and progression.** If a game history or a rank ladder is wanted, it
   needs an identity model and a backend — the opposite of the current
   zero-backend, fully local design.
