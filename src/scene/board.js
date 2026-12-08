@@ -1,8 +1,10 @@
 /**
- * The tabletop.
+ * The room and the table.
  *
  * A wooden board with a grass playing field, two stone-rimmed lakes and
- * printed coordinate numerals, resting on a dark wood table.
+ * printed coordinate numerals, resting on an oak table. The table stands on
+ * the floor of a small room, and the room is what the camera sees behind
+ * the board.
  */
 
 import * as THREE from "three";
@@ -14,6 +16,21 @@ const RAIL_BOTTOM = -0.02;
 const NUMERAL_SIZE = 0.56;
 const WOOD_TILE = 5;
 const STONE_TILE = 2.4;
+
+/** The height of the floor the table stands on. */
+const FLOOR_Y = -6;
+/** The room is square, and this is the width and depth of its walls. */
+const ROOM_SPAN = 60;
+/** The walls run from below the floor to the ceiling. */
+const ROOM_BOTTOM = -8;
+const ROOM_TOP = 24;
+const ROOM_HEIGHT = ROOM_TOP - ROOM_BOTTOM;
+/** The width and depth of the table top. */
+const TABLE_SPAN = 13.4;
+/** How thick the table top is. */
+const TABLE_THICKNESS = 0.42;
+/** The height of the table top, which is where the board rests. */
+const TABLE_TOP_Y = -0.32;
 
 /**
  * BoxGeometry maps every face to 0..1 UVs, which stretches the wood grain
@@ -116,12 +133,18 @@ function contactShadowTexture(size = 256) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  const gradient = ctx.createRadialGradient(size / 2, size / 2, size * 0.12, size / 2, size / 2, size * 0.5);
-  gradient.addColorStop(0, "rgba(0, 0, 0, 0.62)");
-  gradient.addColorStop(0.55, "rgba(0, 0, 0, 0.34)");
-  gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size, size);
+  ctx.clearRect(0, 0, size, size);
+
+  // A rounded rectangle, softened at the edges, so the shadow follows the
+  // shape of the board rather than fading out in a circle.
+  const inset = size * 0.16;
+  const radius = size * 0.05;
+  ctx.filter = `blur(${size * 0.055}px)`;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+  ctx.beginPath();
+  ctx.roundRect(inset, inset, size - inset * 2, size - inset * 2, radius);
+  ctx.fill();
+
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -133,23 +156,66 @@ export function createBoard(library, { rows, cols, isLake }) {
   const boardWidth = cols * CELL;
   const boardDepth = rows * CELL;
 
+  /* ----------------------------------------------------------- room -- */
+
+  // The board stands on a table, and the table stands on the floor of a
+  // small room. The floor is what the camera sees behind the board, so it
+  // has to read as a floor rather than as another tabletop.
+  const floorGeometry = new THREE.PlaneGeometry(ROOM_SPAN + 4, ROOM_SPAN + 4);
+  scalePlaneUv(floorGeometry, (ROOM_SPAN + 4) / 7, (ROOM_SPAN + 4) / 7);
+  const floor = new THREE.Mesh(floorGeometry, materials.floorWood);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = FLOOR_Y;
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // Walls and ceiling in one inverted box, so the room reads as a room.
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(ROOM_SPAN, ROOM_HEIGHT, ROOM_SPAN),
+    materials.wall,
+  );
+  room.position.y = ROOM_BOTTOM + ROOM_HEIGHT / 2;
+  room.receiveShadow = true;
+  group.add(room);
+
   /* ---------------------------------------------------------- table -- */
 
-  const tableGeometry = new THREE.PlaneGeometry(90, 90);
-  scalePlaneUv(tableGeometry, 90 / 7, 90 / 7);
+  // The table top is flush with the underside of the board.
+  const tableGeometry = new THREE.BoxGeometry(TABLE_SPAN, TABLE_THICKNESS, TABLE_SPAN);
+  scaleBoxUv(tableGeometry, TABLE_SPAN, TABLE_THICKNESS, TABLE_SPAN);
   const table = new THREE.Mesh(tableGeometry, materials.tableWood);
-  table.rotation.x = -Math.PI / 2;
-  table.position.y = -0.62;
+  table.position.y = TABLE_TOP_Y - TABLE_THICKNESS / 2;
+  table.castShadow = true;
   table.receiveShadow = true;
   group.add(table);
 
+  // Legs, inset so the table has an overhang and stands clear of the floor.
+  const legHeight = TABLE_TOP_Y - TABLE_THICKNESS - FLOOR_Y;
+  const legSize = 0.62;
+  const legOffset = TABLE_SPAN / 2 - 0.95;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const geometry = new THREE.BoxGeometry(legSize, legHeight, legSize);
+      scaleBoxUv(geometry, legSize, legHeight, legSize, 1.2);
+      const leg = new THREE.Mesh(geometry, materials.tableWood);
+      leg.position.set(
+        sx * legOffset,
+        TABLE_TOP_Y - TABLE_THICKNESS - legHeight / 2,
+        sz * legOffset,
+      );
+      leg.castShadow = true;
+      leg.receiveShadow = true;
+      group.add(leg);
+    }
+  }
+
   const shadowMap = contactShadowTexture();
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(boardWidth + 7, boardDepth + 7),
-    new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: 0.85 }),
+    new THREE.PlaneGeometry(boardWidth + 2.6, boardDepth + 2.6),
+    new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, opacity: 0.62 }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.605;
+  shadow.position.y = TABLE_TOP_Y + 0.004;
   shadow.renderOrder = -1;
   group.add(shadow);
 
