@@ -103,8 +103,15 @@ export function createPieceFactory(library) {
     return piece;
   }
 
-  function applyAppearance(piece, unit) {
-    const rank = unit.owner === "player" || unit.revealed ? unit.rank : null;
+  /**
+   * Paint a piece's rank on it.
+   *
+   * `revealed` says whether the rank is on show at this moment. The player's
+   * own pieces always show their rank; an opposing piece only shows it while
+   * a reveal is running, and goes back to being an unknown shape afterwards.
+   */
+  function applyAppearance(piece, unit, revealed = unit.revealed) {
+    const rank = unit.owner === "player" || revealed ? unit.rank : null;
     if (rank === piece.visibleRank) return;
     piece.visibleRank = rank;
     if (!rank) {

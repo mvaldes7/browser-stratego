@@ -10,8 +10,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createTweens, easeInOutCubic, easeOutCubic } from "./anim.js";
 import { loadBoardTextures } from "./assets.js";
+import { createArrow } from "./arrow.js";
 import { createBoard } from "./board.js";
 import { createMaterialLibrary } from "./materials.js";
+import { createRevealLedger } from "./reveal.js";
 import { CELL, createPieceFactory, createSelectionOutline, worldX, worldZ } from "./pieces.js";
 
 /** Half the board including its rails, in world units. */
@@ -142,16 +144,17 @@ export async function createWorld({ container, rows, cols, isLake }) {
   const pieces = createPieceFactory(library);
   const pieceMap = new Map();
 
+  // Which ranks are being shown right now. The engine records a reveal as
+  // knowledge; this ledger says whether the rank is still on the board.
+  const reveals = createRevealLedger();
+
   const selectionOutline = createSelectionOutline(library.materials.selectionRing);
   scene.add(selectionOutline);
 
   // A small arrow that marks the square a piece moved from.
-  const arrowGeometry = new THREE.PlaneGeometry(1, 1);
-  arrowGeometry.rotateX(-Math.PI / 2);
-  const moveOrigin = new THREE.Mesh(arrowGeometry, library.materials.moveArrow);
-  moveOrigin.name = "moveOrigin";
+  const arrow = createArrow(library.materials);
+  const moveOrigin = arrow.group;
   moveOrigin.position.y = 0.026;
-  moveOrigin.renderOrder = 1;
   moveOrigin.visible = false;
   scene.add(moveOrigin);
 
@@ -187,6 +190,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
    * Mark the square a piece left. The arrow's tail sits on the origin and its
    * head points along the travel, so a Scout that crossed the board draws a
    * line back to where it started.
+   *
+   * The arrow is built to measure rather than stretched, so the head keeps
+   * its size whether the piece stepped one square or crossed the board.
    */
   function showMoveOrigin(fromRow, fromCol, toRow, toCol) {
     const fromX = worldX(fromCol, cols);
@@ -204,9 +210,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
     const ux = dx / distance;
     const uz = dz / distance;
 
+    arrow.setLength(length);
     moveOrigin.position.set(fromX + ux * (length / 2), 0.026, fromZ + uz * (length / 2));
     moveOrigin.rotation.set(0, Math.atan2(-ux, -uz), 0);
-    moveOrigin.scale.set(CELL * 0.42, length, 1);
     moveOrigin.visible = true;
   }
 
@@ -240,6 +246,8 @@ export async function createWorld({ container, rows, cols, isLake }) {
   function removePiece(piece) {
     scene.remove(piece.group);
     pieceMap.delete(piece.id);
+    // A captured piece has no rank left to show.
+    reveals.forget(piece.id);
   }
 
   /** Move a piece to a square with a short hop. */
@@ -343,6 +351,17 @@ export async function createWorld({ container, rows, cols, isLake }) {
 
   let lastState = null;
 
+  /**
+   * Is a unit's rank on show right now?
+   *
+   * The engine's `revealed` flag says a rank has been exposed and stays that
+   * way, so a unit it has flagged still counts as revealed. What the board
+   * shows is the narrower question: whether that reveal is still running.
+   */
+  function isRevealed(unit) {
+    return Boolean(unit.revealed) && reveals.isLive(unit.id, performance.now());
+  }
+
   function sync(state, { legalMoves = [], selectedId = null } = {}) {
     lastState = state;
     const alive = new Set(state.units.map((unit) => unit.id));
@@ -352,7 +371,7 @@ export async function createWorld({ container, rows, cols, isLake }) {
       if (!piece) {
         piece = addPiece(unit);
       } else {
-        pieces.applyAppearance(piece, unit);
+        pieces.applyAppearance(piece, unit, isRevealed(unit));
         pieces.setMoved(piece, unit.moved);
         const target = cellPosition(unit.row, unit.col);
         if (piece.group.position.distanceTo(target) > 0.01 && !piece.animating) {
@@ -387,10 +406,29 @@ export async function createWorld({ container, rows, cols, isLake }) {
     });
   }
 
-  /** Push a unit's visibility (revealed rank) into the scene without a full sync. */
-  function refresh(unit) {
-    const piece = pieceMap.get(unit?.id);
-    if (piece) pieces.applyAppearance(piece, unit);
+  /**
+   * Push a unit's visibility (revealed rank) into the scene without a full
+   * sync.
+   *
+   * With `reveal` set, the unit's rank goes on show for a moment. That is
+   * what combat does: the rank is exposed so the clash can be read, and then
+   * the piece goes back to being an unknown shape.
+   */
+  function refresh(unit, { reveal = false } = {}) {
+    if (!unit) return;
+    if (reveal) reveals.reveal(unit.id, performance.now());
+    const piece = pieceMap.get(unit.id);
+    if (!piece) return;
+    pieces.applyAppearance(piece, unit, reveal || isRevealed(unit));
+  }
+
+  /** Hide every rank that is being shown, e.g. when a new game starts. */
+  function clearReveals() {
+    reveals.clear();
+    for (const piece of pieceMap.values()) {
+      const unit = lastState?.units.find((candidate) => candidate.id === piece.id);
+      if (unit) pieces.applyAppearance(piece, unit, false);
+    }
   }
 
   /** CSS-pixel position of a board square, for HUD anchoring and test input. */
@@ -479,6 +517,13 @@ export async function createWorld({ container, rows, cols, isLake }) {
     tweens.update(delta);
     controls.update();
 
+    // A reveal that has run out goes back to being an unknown shape.
+    for (const id of reveals.expire(performance.now())) {
+      const piece = pieceMap.get(id);
+      const unit = lastState?.units.find((candidate) => candidate.id === id);
+      if (piece && unit) pieces.applyAppearance(piece, unit, false);
+    }
+
     // Water shimmer. The ripple map and the colour map are derived from the
     // same height field, so they scroll together and the light and shade
     // stay in step. A second, softer swell drifts the other way underneath.
@@ -499,10 +544,11 @@ export async function createWorld({ container, rows, cols, isLake }) {
       library.materials.selectionRing.opacity = 0.7 + Math.sin(elapsed * 5.2) * 0.25;
     }
 
-    // Legal-move markers breathe.
-    const markerPulse = 0.34 + Math.sin(elapsed * 3.4) * 0.12;
-    library.materials.highlightMove.opacity = markerPulse;
-    library.materials.highlightTarget.opacity = 0.45 + Math.sin(elapsed * 3.4) * 0.14;
+    // Legal-move markers breathe. The brackets carry their own baked detail,
+    // so the pulse is kept shallow; a deep one washes the lines out.
+    const breath = 0.5 + Math.sin(elapsed * 3.4) * 0.5;
+    library.materials.highlightMove.opacity = 0.78 + breath * 0.18;
+    library.materials.highlightTarget.opacity = 0.82 + breath * 0.15;
 
     renderer.render(scene, camera);
   }
@@ -533,6 +579,7 @@ export async function createWorld({ container, rows, cols, isLake }) {
     sync,
     refresh,
     clearMarkers,
+    clearReveals,
     showMoveOrigin,
     clearMoveOrigin,
     playCombat,

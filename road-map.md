@@ -145,6 +145,7 @@ until they are decided.
 ## Constraints that hold across all of it
 
 - The game stays playable offline with no credentials and no network calls.
-- CPU ranks stay hidden until combat reveals them.
+- CPU ranks stay hidden until combat reveals them, and a revealed rank is shown
+  for a moment before it goes dark again.
 - Rules stay in the engine, separate from presentation and CPU decision-making.
 - New art assets must be CC0 and recorded in `src/assets/CREDITS.md`.

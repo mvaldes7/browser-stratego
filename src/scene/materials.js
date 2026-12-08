@@ -16,7 +16,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RANKS } from "../engine.js";
 import {
   legendIconCanvas,
-  moveArrowCanvas,
+  moveMarkerCanvas,
   numeralCanvas,
   rankDecalCanvas,
   soldierCanvas,
@@ -85,10 +85,6 @@ export function createMaterialLibrary(renderer, photos) {
   // own reads as a moving texture; two crossing layers read as moving water.
   const waterNormalFine = track(photos.waterSwellMap);
   waterNormalFine.repeat.set(1, 1);
-
-  /* ------------------------------------------------------- move arrow -- */
-
-  const moveArrowMap = track(texture(moveArrowCanvas()));
 
   /* -------------------------------------------------------- materials -- */
 
@@ -197,22 +193,25 @@ export function createMaterialLibrary(renderer, photos) {
         envMapIntensity: 1.05,
       }),
     ),
+    // The legal-move and target markers are drawn as corner brackets, so
+    // they read as precise marks rather than flat slabs of colour over the
+    // grass.
     highlightMove: track(
       new THREE.MeshBasicMaterial({
-        color: 0x9bea45,
+        map: track(texture(moveMarkerCanvas({ variant: "move" }))),
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.92,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        toneMapped: false,
       }),
     ),
     highlightTarget: track(
       new THREE.MeshBasicMaterial({
-        color: 0xff6a3d,
+        map: track(texture(moveMarkerCanvas({ variant: "target" }))),
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.95,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        toneMapped: false,
       }),
     ),
     highlightSelected: track(
@@ -224,13 +223,26 @@ export function createMaterialLibrary(renderer, photos) {
         blending: THREE.AdditiveBlending,
       }),
     ),
-    moveArrow: track(
+    // The arrow is drawn as geometry: a bright gold fill inside a dark rim,
+    // so it stays readable over grass, stone, water and bare wood alike.
+    arrowFill: track(
       new THREE.MeshBasicMaterial({
-        map: moveArrowMap,
+        color: 0xffd76a,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.95,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    ),
+    arrowRim: track(
+      new THREE.MeshBasicMaterial({
+        color: 0x2a1b06,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     ),
     selectionRing: track(
