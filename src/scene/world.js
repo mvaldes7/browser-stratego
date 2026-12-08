@@ -70,8 +70,10 @@ export async function createWorld({ container, rows, cols, isLake }) {
   /* --------------------------------------------------------- scene -- */
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x120b07);
-  scene.fog = new THREE.Fog(0x120b07, 26, 68);
+  scene.background = new THREE.Color(0x150e09);
+  // The fog closes the room in behind the board: the far wall fades into the
+  // dark rather than ending in a hard line.
+  scene.fog = new THREE.Fog(0x150e09, 20, 58);
 
   const library = createMaterialLibrary(renderer, await loadBoardTextures(renderer));
   scene.environment = library.environment;
@@ -89,7 +91,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
   controls.dampingFactor = 0.075;
   controls.enablePan = false;
   controls.minDistance = 10;
-  controls.maxDistance = 40;
+  // The camera has to stay inside the room, so it cannot pull back as far
+  // as it could over an open tabletop.
+  controls.maxDistance = 26;
   // The camera may tilt through about 45 degrees in total, centred on the
   // home pitch of 37.8 degrees above the table. Anything wider shows off the
   // whole tabletop and loses the sense of sitting at the board.
@@ -486,6 +490,21 @@ export async function createWorld({ container, rows, cols, isLake }) {
     cameraIsHome = true;
   }
 
+  let cameraLocked = false;
+
+  /**
+   * Hold the view still, or let it move again.
+   *
+   * It is easy to knock the camera out of place while reaching for a piece,
+   * so the player can lock the view where they want it. The board can still
+   * be clicked and played while the camera is locked.
+   */
+  function setCameraLocked(locked) {
+    cameraLocked = Boolean(locked);
+    controls.enabled = !cameraLocked;
+    return cameraLocked;
+  }
+
   /* --------------------------------------------------------- loop -- */
 
   const clock = new THREE.Clock();
@@ -584,6 +603,7 @@ export async function createWorld({ container, rows, cols, isLake }) {
     clearMoveOrigin,
     playCombat,
     resetCamera,
+    setCameraLocked,
     start,
     resize,
     dispose,
@@ -591,6 +611,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
     screenPosition,
     get state() {
       return lastState;
+    },
+    get cameraLocked() {
+      return cameraLocked;
     },
     onSquareClick(handler) {
       squareClickHandler = handler;

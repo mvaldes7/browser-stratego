@@ -11,7 +11,7 @@ import {
   pieceAt,
   repositionUnit,
 } from "../src/engine.js";
-import { chooseCpuMove, deployCpuFormation } from "../src/ai.js";
+import { chooseCpuMove, cpuMemory, deployCpuFormation } from "../src/ai.js";
 
 /** A small deterministic generator so deployment tests are reproducible. */
 function seededRandom(seed) {
@@ -216,4 +216,94 @@ test("CPU deployment leaves the player's half of the board alone", () => {
   assert.ok(player.every((unit) => unit.row >= 6));
   assert.equal(countRanks(game).flag, 1);
   assert.equal(countRanks(game).marshal, 1);
+});
+
+/**
+ * A board where the CPU has fought a spread of the player's ranks and seen
+ * them all: a Marshal, a handful of bombs and some ordinary pieces.
+ */
+function memoryFixture() {
+  const seen = ["marshal", "bomb", "bomb", "bomb", "bomb", "bomb", "bomb", "captain", "scout", "sergeant"];
+  const units = [
+    { id: "cpu-scout", owner: "cpu", rank: "scout", row: 3, col: 0, revealed: false, moved: false },
+    { id: "cpu-flag", owner: "cpu", rank: "flag", row: 0, col: 9, revealed: false, moved: false },
+  ];
+  seen.forEach((rank, index) => {
+    units.push({
+      id: `player-${index}`,
+      owner: "player",
+      rank,
+      row: index === 0 ? 4 : 6,
+      col: index === 0 ? 0 : index,
+      revealed: true,
+      moved: false,
+    });
+  });
+  units.push({
+    id: "player-unseen",
+    owner: "player",
+    rank: "marshal",
+    row: 8,
+    col: 8,
+    revealed: false,
+    moved: false,
+  });
+  return {
+    phase: "playing",
+    turn: "cpu",
+    selectedId: null,
+    units,
+    casualties: [],
+    log: [],
+    moveNumber: 0,
+    winner: null,
+  };
+}
+
+test("the CPU remembers what it has seen, as well as its difficulty allows", () => {
+  const state = memoryFixture();
+  const hard = cpuMemory(state, "hard");
+  const medium = cpuMemory(state, "medium");
+  const easy = cpuMemory(state, "easy");
+
+  // A hard CPU keeps every rank it has seen.
+  assert.equal(hard.size, 10);
+  assert.equal(hard.get("player-0"), "marshal");
+
+  // A weaker one lets the bombs slip, and the more it forgets the smaller
+  // its memory gets.
+  assert.ok(medium.size < hard.size);
+  assert.ok(easy.size < hard.size);
+  for (const [id, rank] of hard) {
+    if (rank !== "bomb") continue;
+    assert.equal(medium.has(id), false, "a medium CPU should let a bomb slip");
+    assert.equal(easy.has(id), false, "an easy CPU should let a bomb slip");
+  }
+});
+
+test("the CPU never remembers a rank it has not seen", () => {
+  const state = memoryFixture();
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    assert.equal(cpuMemory(state, difficulty).has("player-unseen"), false);
+  }
+});
+
+test("a piece the CPU watched die is a rank it cannot forget", () => {
+  const state = memoryFixture();
+  state.casualties = [
+    { id: "player-dead", owner: "player", rank: "marshal", capturedBy: "cpu", revealed: true },
+  ];
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    assert.equal(cpuMemory(state, difficulty).get("player-dead"), "marshal");
+  }
+});
+
+test("a CPU that remembers a strong piece plays around it", () => {
+  const state = memoryFixture();
+  // The player's Marshal stands next to the CPU's scout, and the CPU has
+  // seen what it is.
+  const hard = chooseCpuMove(state, "hard", () => 0.5);
+  const easy = chooseCpuMove(state, "easy", () => 0.5);
+  assert.notEqual(hard.row, 4, "a hard CPU should not send a scout into a known Marshal");
+  assert.notEqual(easy.row, 4, "an easy CPU should not walk into a piece it remembers");
 });

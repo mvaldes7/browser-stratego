@@ -32,6 +32,7 @@ let bannerTimer;
 const primaryAction = document.querySelector("#primary-action");
 const newGameButton = document.querySelector("#new-game");
 const resetCameraButton = document.querySelector("#reset-camera");
+const lockCameraButton = document.querySelector("#lock-camera");
 const reportToggle = document.querySelector("#report-toggle");
 const reportClose = document.querySelector("#report-close");
 const legendToggle = document.querySelector("#legend-toggle");
@@ -365,6 +366,14 @@ primaryAction.addEventListener("click", () => {
 undoButton.addEventListener("click", undoMove);
 newGameButton.addEventListener("click", startNewCampaign);
 resetCameraButton.addEventListener("click", () => world.resetCamera());
+
+// The camera lock holds the view where the player left it, so a stray drag
+// cannot move the board out from under them.
+let cameraLocked = false;
+lockCameraButton.addEventListener("click", () => {
+  cameraLocked = world.setCameraLocked(!cameraLocked);
+  hud.setCameraLocked(cameraLocked);
+});
 
 reportToggle.addEventListener("click", () => hud.toggleDrawer());
 reportClose.addEventListener("click", () => hud.toggleDrawer(false));

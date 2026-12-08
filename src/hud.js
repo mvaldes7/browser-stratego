@@ -9,8 +9,6 @@
 import { RANKS } from "./engine.js";
 
 const RANK_ORDER = Object.keys(RANKS);
-/** How many captured pieces the rail cards show before deferring to the Report. */
-const RAIL_CAPTURES = 16;
 
 function toDataUrl(canvas) {
   return `url("${canvas.toDataURL()}")`;
@@ -32,6 +30,7 @@ export function createHud(documentRef = document) {
     rankLegend: $("#rank-legend"),
     legendToggle: $("#legend-toggle"),
     legendCard: $("#legend-card"),
+    lockCamera: $("#lock-camera"),
     forceSummary: $("#force-summary"),
     forceCount: $("#force-count"),
     drawerPlayerCaptures: $("#player-captures"),
@@ -99,13 +98,16 @@ export function createHud(documentRef = document) {
     elements.cpuTotal.textContent = String(cpu.length);
     elements.cpuTallyLabel.textContent = cpu.length === 1 ? "piece taken" : "pieces taken";
 
-    fillCaptureList(elements.youCaptures, you, RAIL_CAPTURES);
-    fillCaptureList(elements.cpuCaptures, cpu, RAIL_CAPTURES);
+    // Every piece that has been taken is listed, on the rail and in the
+    // report alike. A summary that stands in for the list only makes the
+    // player open the drawer to find out what they have already taken.
+    fillCaptureList(elements.youCaptures, you);
+    fillCaptureList(elements.cpuCaptures, cpu);
     fillCaptureList(elements.drawerPlayerCaptures, you);
     fillCaptureList(elements.drawerCpuCaptures, cpu);
   }
 
-  function fillCaptureList(root, pieces, limit = Infinity) {
+  function fillCaptureList(root, pieces) {
     root.replaceChildren();
     if (!pieces.length) {
       const empty = documentRef.createElement("span");
@@ -114,21 +116,13 @@ export function createHud(documentRef = document) {
       root.append(empty);
       return;
     }
-    const shown = limit === Infinity ? pieces : pieces.slice(-limit);
-    for (const unit of shown) {
+    for (const unit of pieces) {
       const mark = documentRef.createElement("span");
       mark.className = `capture-piece capture-piece-${unit.owner === "player" ? "player" : "cpu"}`;
       mark.textContent = RANKS[unit.rank].short;
       mark.title = `${RANKS[unit.rank].name} removed in combat`;
       mark.setAttribute("aria-label", `${RANKS[unit.rank].name}, captured`);
       root.append(mark);
-    }
-    if (shown.length < pieces.length) {
-      const more = documentRef.createElement("span");
-      more.className = "capture-more";
-      more.textContent = `+${pieces.length - shown.length}`;
-      more.title = `${pieces.length - shown.length} more — open the Report for the full list`;
-      root.append(more);
     }
   }
 
@@ -220,6 +214,15 @@ export function createHud(documentRef = document) {
     elements.legendToggle.setAttribute("aria-expanded", String(!collapsed));
   }
 
+  /** Show whether the camera view is being held still. */
+  function setCameraLocked(locked) {
+    elements.lockCamera.setAttribute("aria-pressed", String(Boolean(locked)));
+    elements.lockCamera.textContent = locked ? "🔒 Camera Locked" : "🔓 Lock Camera";
+    elements.lockCamera.title = locked
+      ? "The view is held still — click to let the camera move again"
+      : "Hold the view still, so it cannot be knocked out of place";
+  }
+
   function hideLoading() {
     elements.loading.hidden = true;
   }
@@ -237,6 +240,7 @@ export function createHud(documentRef = document) {
     setUndo,
     toggleDrawer,
     toggleLegend,
+    setCameraLocked,
     hideLoading,
   };
 }

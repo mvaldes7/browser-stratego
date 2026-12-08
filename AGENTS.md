@@ -22,7 +22,7 @@ There is no linter or typechecker configured. `npm run check` is the syntax gate
 - `src/hud.js` — DOM overlay rendering: player cards, capture trays, legend, status
 - `src/main.js` — wiring between the engine, the scene and the HUD
 - `src/scene/world.js` — renderer, camera rig, lights, picking, animation loop
-- `src/scene/board.js` — table, board frame, grass field, lakes, coordinate numerals
+- `src/scene/board.js` — room, table, board frame, grass field, lakes, numerals
 - `src/scene/pieces.js` — moulded piece geometry and rank decals
 - `src/scene/arrow.js` — the move arrow, built as geometry so its head keeps its size
 - `src/scene/reveal.js` — ledger of timed rank reveals
@@ -55,8 +55,20 @@ These come from `PRODUCT.md` and are the easiest thing to break by accident:
   records that a rank was exposed and stays set; `src/scene/reveal.js` holds the
   clock that decides whether the rank is on show right now, and the scene hides
   it again when the reveal runs out.
+- The CPU keeps its own memory, and it grows with the game. `cpuMemory()` in
+  `src/ai.js` decides what it holds on to: a hard CPU keeps every rank it has
+  exposed, a medium one lets the odd piece slip, and an easy one loses track of
+  the bombs and the Marshal that would matter most. A piece it watched die is a
+  rank it cannot forget. What it remembers is what its strategy is played on.
 - The scene must not hold game state. If the scene needs to know something, pass
   it in through `sync(state, ...)`.
+- The scene owns the room: the floor, the walls and the table the board stands
+  on are built in `src/scene/board.js`. The camera can be locked from the HUD,
+  so the view cannot be knocked out of place while the player is reaching for
+  a piece.
+- The rail cards list every captured piece. A summary that stands in for the
+  list only makes the player open the Report drawer to find out what they have
+  already taken.
 - Board surfaces are photographic and live in `src/assets` as CC0 images. Textures
   are loaded once at boot by `src/scene/assets.js`, so `createWorld` is async and
   `src/main.js` boots from an async `boot()`.

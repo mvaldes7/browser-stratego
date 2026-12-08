@@ -55,8 +55,8 @@ export function createMaterialLibrary(renderer, photos) {
   const boardWoodNormal = track(photos.boardWoodNormalMap);
   const boardWoodRough = track(photos.boardWoodRoughMap);
 
-  const tableWoodMap = track(photos.tableWoodMap);
-  const tableWoodNormal = track(photos.tableWoodNormalMap);
+  const floorWoodMap = track(photos.tableWoodMap);
+  const floorWoodNormal = track(photos.tableWoodNormalMap);
 
   /* ------------------------------------------------------------ grass -- */
 
@@ -99,13 +99,39 @@ export function createMaterialLibrary(renderer, photos) {
         envMapIntensity: 0.4,
       }),
     ),
+    // The table the board stands on is the same oak as the frame, a good deal
+    // darker so the board still reads as the brightest thing in the room.
     tableWood: track(
       new THREE.MeshStandardMaterial({
-        map: tableWoodMap,
-        normalMap: tableWoodNormal,
-        roughness: 0.74,
+        map: boardWoodMap,
+        normalMap: boardWoodNormal,
+        roughnessMap: boardWoodRough,
+        color: 0x6b5136,
+        roughness: 0.7,
         metalness: 0.02,
-        envMapIntensity: 0.32,
+        envMapIntensity: 0.26,
+      }),
+    ),
+    // The floor of the room. Old dark planks, a good deal deeper in tone
+    // than the table so the board stays the brightest surface.
+    floorWood: track(
+      new THREE.MeshStandardMaterial({
+        map: floorWoodMap,
+        normalMap: floorWoodNormal,
+        color: 0xa8916f,
+        roughness: 0.82,
+        metalness: 0.02,
+        envMapIntensity: 0.18,
+      }),
+    ),
+    // The walls and ceiling of the room, seen from the inside.
+    wall: track(
+      new THREE.MeshStandardMaterial({
+        color: 0x4e4136,
+        roughness: 0.96,
+        metalness: 0,
+        envMapIntensity: 0.16,
+        side: THREE.BackSide,
       }),
     ),
     grass: track(
