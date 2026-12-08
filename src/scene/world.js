@@ -486,6 +486,21 @@ export async function createWorld({ container, rows, cols, isLake }) {
     cameraIsHome = true;
   }
 
+  let cameraLocked = false;
+
+  /**
+   * Hold the view still, or let it move again.
+   *
+   * It is easy to knock the camera out of place while reaching for a piece,
+   * so the player can lock the view where they want it. The board can still
+   * be clicked and played while the camera is locked.
+   */
+  function setCameraLocked(locked) {
+    cameraLocked = Boolean(locked);
+    controls.enabled = !cameraLocked;
+    return cameraLocked;
+  }
+
   /* --------------------------------------------------------- loop -- */
 
   const clock = new THREE.Clock();
@@ -584,6 +599,7 @@ export async function createWorld({ container, rows, cols, isLake }) {
     clearMoveOrigin,
     playCombat,
     resetCamera,
+    setCameraLocked,
     start,
     resize,
     dispose,
@@ -591,6 +607,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
     screenPosition,
     get state() {
       return lastState;
+    },
+    get cameraLocked() {
+      return cameraLocked;
     },
     onSquareClick(handler) {
       squareClickHandler = handler;
