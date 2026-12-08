@@ -148,5 +148,7 @@ until they are decided.
 - The game stays playable offline with no credentials and no network calls.
 - CPU ranks stay hidden until combat reveals them, and a revealed rank is shown
   for a moment before it goes dark again.
+- The CPU's memory grows with the game, and how well it holds on to what it
+  has seen is what separates the difficulties.
 - Rules stay in the engine, separate from presentation and CPU decision-making.
 - New art assets must be CC0 and recorded in `src/assets/CREDITS.md`.

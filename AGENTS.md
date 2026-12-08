@@ -55,6 +55,11 @@ These come from `PRODUCT.md` and are the easiest thing to break by accident:
   records that a rank was exposed and stays set; `src/scene/reveal.js` holds the
   clock that decides whether the rank is on show right now, and the scene hides
   it again when the reveal runs out.
+- The CPU keeps its own memory, and it grows with the game. `cpuMemory()` in
+  `src/ai.js` decides what it holds on to: a hard CPU keeps every rank it has
+  exposed, a medium one lets the odd piece slip, and an easy one loses track of
+  the bombs and the Marshal that would matter most. A piece it watched die is a
+  rank it cannot forget. What it remembers is what its strategy is played on.
 - The scene must not hold game state. If the scene needs to know something, pass
   it in through `sync(state, ...)`.
 - The scene owns the room: the floor, the walls and the table the board stands
