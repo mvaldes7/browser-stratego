@@ -13,6 +13,7 @@ const RAIL_HEIGHT = 0.38;
 const RAIL_BOTTOM = -0.02;
 const NUMERAL_SIZE = 0.56;
 const WOOD_TILE = 5;
+const STONE_TILE = 2.4;
 
 /**
  * BoxGeometry maps every face to 0..1 UVs, which stretches the wood grain
@@ -45,6 +46,40 @@ function scalePlaneUv(geometry, scaleU, scaleV) {
   const uv = geometry.attributes.uv;
   for (let i = 0; i < uv.count; i += 1) {
     uv.setXY(i, uv.getX(i) * scaleU, uv.getY(i) * scaleV);
+  }
+  uv.needsUpdate = true;
+  return geometry;
+}
+
+/**
+ * Build a flat ring: an outer rectangle with a rectangular hole in it.
+ *
+ * The lakes need a stone bank that surrounds the water without covering the
+ * pool bed underneath it, so the rim is a shape with a hole rather than a
+ * solid plane.
+ */
+function rimGeometry(outerWidth, outerDepth, innerWidth, innerDepth) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-outerWidth / 2, -outerDepth / 2);
+  shape.lineTo(outerWidth / 2, -outerDepth / 2);
+  shape.lineTo(outerWidth / 2, outerDepth / 2);
+  shape.lineTo(-outerWidth / 2, outerDepth / 2);
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  hole.moveTo(-innerWidth / 2, -innerDepth / 2);
+  hole.lineTo(-innerWidth / 2, innerDepth / 2);
+  hole.lineTo(innerWidth / 2, innerDepth / 2);
+  hole.lineTo(innerWidth / 2, -innerDepth / 2);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const geometry = new THREE.ShapeGeometry(shape);
+  // ShapeGeometry emits UVs in shape units, so divide them down to keep the
+  // stone texture at a fixed physical size around every lake.
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i += 1) {
+    uv.setXY(i, uv.getX(i) / STONE_TILE, uv.getY(i) / STONE_TILE);
   }
   uv.needsUpdate = true;
   return geometry;
@@ -163,21 +198,33 @@ export function createBoard(library, { rows, cols, isLake }) {
     const width = block.width * CELL;
     const depth = block.height * CELL;
 
-    const stone = new THREE.Mesh(
-      new THREE.PlaneGeometry(width + 0.34, depth + 0.34),
+    // The bed of the lake: real pebbles and sand, seen through the water.
+    const bedWidth = width - 0.12;
+    const bedDepth = depth - 0.12;
+    const bedGeometry = new THREE.PlaneGeometry(bedWidth, bedDepth);
+    scalePlaneUv(bedGeometry, bedWidth / 2, bedDepth / 2);
+    const bed = new THREE.Mesh(bedGeometry, materials.poolBed);
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.set(centerX, 0.006, centerZ);
+    bed.receiveShadow = true;
+    group.add(bed);
+
+    // A stone bank around the water, open in the middle.
+    const rim = new THREE.Mesh(
+      rimGeometry(width + 0.34, depth + 0.34, bedWidth, bedDepth),
       materials.stone,
     );
-    stone.rotation.x = -Math.PI / 2;
-    stone.position.set(centerX, 0.008, centerZ);
-    stone.receiveShadow = true;
-    group.add(stone);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(centerX, 0.009, centerZ);
+    rim.receiveShadow = true;
+    group.add(rim);
 
     const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(width - 0.12, depth - 0.12),
+      new THREE.PlaneGeometry(bedWidth, bedDepth),
       materials.water,
     );
     water.rotation.x = -Math.PI / 2;
-    water.position.set(centerX, 0.014, centerZ);
+    water.position.set(centerX, 0.016, centerZ);
     water.receiveShadow = true;
     group.add(water);
     waterPlanes.push(water);

@@ -55,18 +55,22 @@ src/
   ai.js              CPU move selection
   hud.js             DOM overlay: player cards, capture trays, legend, status
   main.js            wiring between the engine, the scene and the HUD
+  assets/            CC0 photo textures for the board, plus CREDITS.md
   scene/
     world.js         renderer, camera rig, lights, picking and animation loop
     board.js         table, board frame, grass field, lakes, coordinate numerals
     pieces.js        moulded piece geometry and rank decals
-    materials.js     material library built on the procedural textures
-    textures.js      canvas-generated wood, grass, water, stone and insignia
+    assets.js        loads the photographic board textures
+    materials.js     material library built on the photo textures
+    textures.js      canvas-drawn soldier silhouettes, rank insignia, numerals
     anim.js          tween runner
 ```
 
-Every texture and icon is drawn into a 2D canvas at boot, so the repository ships
-without binary art assets. The rules engine stays free of rendering concerns, and
-the scene module only ever reflects a state object it is given.
+The board surfaces are photographs — real oak, a real lawn, a real stone bank and
+a real ripple on the water — while the rank insignia, board numerals and soldier
+silhouettes are drawn into 2D canvases at boot. The rules engine stays free of
+rendering concerns, and the scene module only ever reflects a state object it is
+given.
 
 `road-map.md` describes where the game is going next, and `AGENTS.md` records the
 commands, layout and architecture rules for anyone — human or agent — working on

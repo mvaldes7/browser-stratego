@@ -27,6 +27,7 @@ Players use the game in a desktop or mobile browser, primarily to play a self-co
 - Implement the rules engine, CPU opponent, 3D rendering, and user interface as distinct concerns.
 - CPU ranks must remain hidden until game rules reveal them through combat.
 - Other rule variants and multiplayer are undecided.
+- The game must run offline with no credentials and no runtime network calls. Art assets are CC0 and committed to the repository with their sources recorded.
 
 ## Evidence on Hand
 

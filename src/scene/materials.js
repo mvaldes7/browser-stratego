@@ -1,7 +1,12 @@
 /**
  * Material library.
  *
- * Every material is derived from the procedural canvases in `textures.js`.
+ * The board surfaces come from the photographic textures in `src/assets`, so
+ * the wood, grass, stone and water are real materials rather than painted
+ * approximations. The piece insignia, the legend badges and the board
+ * numerals are still drawn into 2D canvases at boot, because those are
+ * graphics rather than surfaces.
+ *
  * The library is created once per session and shared by all meshes, so the
  * board renders with a small number of programs and draw-call groups.
  */
@@ -10,17 +15,11 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RANKS } from "../engine.js";
 import {
-  grassCanvas,
   legendIconCanvas,
   moveArrowCanvas,
-  normalMapFromHeight,
   numeralCanvas,
   rankDecalCanvas,
   soldierCanvas,
-  stoneCanvas,
-  waterCanvas,
-  waterHeight,
-  woodCanvas,
 } from "./textures.js";
 
 function texture(canvas, { srgb = true, repeat = null, aniso = 8 } = {}) {
@@ -32,7 +31,7 @@ function texture(canvas, { srgb = true, repeat = null, aniso = 8 } = {}) {
   return map;
 }
 
-export function createMaterialLibrary(renderer) {
+export function createMaterialLibrary(renderer, photos) {
   const disposables = [];
   const track = (item) => {
     disposables.push(item);
@@ -49,51 +48,43 @@ export function createMaterialLibrary(renderer) {
 
   /* ------------------------------------------------------------- wood -- */
 
-  const boardWoodCanvas = woodCanvas({
-    size: 512,
-    rings: 4,
-    dark: "#1c0a04",
-    mid: "#48200e",
-    light: "#7a3d18",
-    seed: 11,
-  });
-  const boardWoodMap = track(texture(boardWoodCanvas));
-  const boardWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(boardWoodCanvas), 512, 0.15), { srgb: false }),
-  );
+  // The frame and the table are the same species of oak, one freshly
+  // finished and one old and dark, so the board reads as a set piece on a
+  // table rather than two unrelated surfaces.
+  const boardWoodMap = track(photos.boardWoodMap);
+  const boardWoodNormal = track(photos.boardWoodNormalMap);
+  const boardWoodRough = track(photos.boardWoodRoughMap);
 
-  const tableWoodCanvas = woodCanvas({
-    size: 512,
-    rings: 3,
-    dark: "#0d0703",
-    mid: "#1c1007",
-    light: "#2c190c",
-    seed: 23,
-    vertical: true,
-  });
-  const tableWoodMap = track(texture(tableWoodCanvas));
-  const tableWoodNormal = track(
-    texture(normalMapFromHeight(heightFromCanvas(tableWoodCanvas), 512, 0.12), { srgb: false }),
-  );
+  const tableWoodMap = track(photos.tableWoodMap);
+  const tableWoodNormal = track(photos.tableWoodNormalMap);
 
   /* ------------------------------------------------------------ grass -- */
 
-  const grassMap = track(texture(grassCanvas({ size: 1024, cells: 10 })));
-  const grassNormal = track(
-    texture(normalMapFromHeight(grassHeightField(1024), 1024, 1.1), { srgb: false }),
-  );
-
-  /* ----------------------------------------------------------- water -- */
-
-  const waterMap = track(texture(waterCanvas({ size: 512 })));
-  waterMap.wrapS = waterMap.wrapT = THREE.RepeatWrapping;
-  const waterNormal = track(
-    texture(normalMapFromHeight(waterHeight(256), 256, 2.2), { srgb: false, repeat: [2, 2] }),
-  );
+  const grassMap = track(photos.grassMap);
+  const grassNormal = track(photos.grassNormalMap);
 
   /* ----------------------------------------------------------- stone -- */
 
-  const stoneMap = track(texture(stoneCanvas({ size: 512 })));
+  const stoneMap = track(photos.stoneMap);
+  const stoneNormal = track(photos.stoneNormalMap);
+
+  /* -------------------------------------------------------- pool bed -- */
+
+  const poolBedMap = track(photos.poolFloorMap);
+  const poolBedNormal = track(photos.poolFloorNormalMap);
+
+  /* ----------------------------------------------------------- water -- */
+
+  const waterMap = track(photos.waterMap);
+  const waterNormal = track(photos.waterNormalMap);
+  // The ripple map covers the lake once. Tiling it would put a visible grid
+  // on the surface at grazing angles.
+  waterNormal.repeat.set(1, 1);
+
+  // A soft, slow swell drifts under the fine ripple. One map sliding on its
+  // own reads as a moving texture; two crossing layers read as moving water.
+  const waterNormalFine = track(photos.waterSwellMap);
+  waterNormalFine.repeat.set(1, 1);
 
   /* ------------------------------------------------------- move arrow -- */
 
@@ -106,44 +97,82 @@ export function createMaterialLibrary(renderer) {
       new THREE.MeshStandardMaterial({
         map: boardWoodMap,
         normalMap: boardWoodNormal,
-        roughness: 0.76,
+        roughnessMap: boardWoodRough,
+        roughness: 0.62,
         metalness: 0.02,
-        envMapIntensity: 0.35,
+        envMapIntensity: 0.4,
       }),
     ),
     tableWood: track(
       new THREE.MeshStandardMaterial({
         map: tableWoodMap,
         normalMap: tableWoodNormal,
-        roughness: 0.68,
+        roughness: 0.74,
         metalness: 0.02,
-        envMapIntensity: 0.35,
+        envMapIntensity: 0.32,
       }),
     ),
     grass: track(
       new THREE.MeshStandardMaterial({
         map: grassMap,
         normalMap: grassNormal,
+        // The blades are the whole point of the photograph, so the normal map
+        // is pushed well past unity to catch the light.
+        normalScale: new THREE.Vector2(1.6, 1.6),
         roughness: 0.94,
         metalness: 0,
-        envMapIntensity: 0.5,
+        envMapIntensity: 0.45,
       }),
     ),
     water: track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         map: waterMap,
         normalMap: waterNormal,
-        roughness: 0.1,
-        metalness: 0.15,
+        // The ripple map is what makes the surface move, so it is scaled up
+        // until the waves are legible from the home camera.
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        // The clearcoat carries the second, finer ripple. It is the glossy
+        // skin on the water, and it drifts against the deeper waves.
+        clearcoatNormalMap: waterNormalFine,
+        clearcoatNormalScale: new THREE.Vector2(0.35, 0.35),
+        // A water surface at a grazing angle is all highlight, so the
+        // specular response is kept broad. A tight one sparkles and
+        // shimmers as the camera moves.
+        roughness: 0.22,
+        metalness: 0,
+        // The water is a thin transparent skin over the pool bed. Plain
+        // alpha transparency is used rather than transmission: refraction
+        // washes out to white when the surface is seen at a grazing angle,
+        // and a lake seen from a low camera angle is most of the board.
         transparent: true,
-        opacity: 0.94,
-        envMapIntensity: 1.35,
+        opacity: 0.8,
+        ior: 1.33,
+        // The glossy skin is kept mild. A mirror-bright clearcoat blows out
+        // to white where the lake is seen at a grazing angle, and a lake seen
+        // from a low camera is most of the board.
+        clearcoat: 0.25,
+        clearcoatRoughness: 0.35,
+        envMapIntensity: 0.4,
+      }),
+    ),
+    poolBed: track(
+      new THREE.MeshStandardMaterial({
+        map: poolBedMap,
+        normalMap: poolBedNormal,
+        // The bed is seen through the water, so it is darkened and cooled.
+        // At full brightness the pale river stones read as a snow patch
+        // rather than the bottom of a pool.
+        color: 0x4c6f74,
+        roughness: 0.86,
+        metalness: 0,
+        envMapIntensity: 0.3,
       }),
     ),
     stone: track(
       new THREE.MeshStandardMaterial({
         map: stoneMap,
-        roughness: 0.86,
+        normalMap: stoneNormal,
+        roughness: 0.88,
         metalness: 0.02,
         envMapIntensity: 0.5,
       }),
@@ -284,7 +313,7 @@ export function createMaterialLibrary(renderer) {
     blue: spriteMaterial("soldier-blue", iconCanvases.soldierBlue),
   };
 
-  const textures = { waterMap, grassMap };
+  const textures = { waterMap, waterNormal, waterNormalFine, grassMap };
 
   return {
     environment,
@@ -301,32 +330,4 @@ export function createMaterialLibrary(renderer) {
       disposables.length = 0;
     },
   };
-}
-
-/** Cheap luminance-derived height field for a painted canvas. */
-function heightFromCanvas(canvas) {
-  const size = canvas.width;
-  const ctx = canvas.getContext("2d");
-  const data = ctx.getImageData(0, 0, size, canvas.height).data;
-  const height = new Float32Array(size * canvas.height);
-  for (let i = 0; i < height.length; i += 1) {
-    const o = i * 4;
-    height[i] = (data[o] * 0.3 + data[o + 1] * 0.59 + data[o + 2] * 0.11) / 255;
-  }
-  return height;
-}
-
-function grassHeightField(size) {
-  const heights = new Float32Array(size * size);
-  let s = 99;
-  const rand = () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 4294967296;
-  };
-  for (let i = 0; i < heights.length; i += 1) heights[i] = rand();
-  return heights;
 }

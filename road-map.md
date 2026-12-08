@@ -14,7 +14,12 @@ right, status card and combat banner along the bottom. A move commits the moment
 its destination is clicked, and a small arrow is left on the square the piece
 came from. The camera is dragged to orbit and scrolled to zoom, and its tilt is
 limited so the board always fills the frame. Three CPU difficulties, each with
-its own opening deployment, no network, no binary art assets.
+its own opening deployment, no network, and no network calls at runtime.
+
+The board surfaces are now photographic rather than painted: real oak on the frame
+and the table, a real lawn on the playing field, a real stone bank and pebbled bed
+under the lakes, and a real ripple map scrolling across the water. The assets are
+CC0 and live in `src/assets`, with every source recorded in `src/assets/CREDITS.md`.
 
 ## Next
 
@@ -32,9 +37,10 @@ Polish inside the scope that is already defined. None of this changes the rules.
   plus a "how to play" entry beside the field report drawer.
 - **Keyboard play.** Everything is mouse-driven today. Arrow keys should drive a
   square cursor so a square can be selected and moved to without a pointer.
-- **Board and piece themes.** The materials are procedural, so a second board
-  (different wood, stone and grass) is a parameter change rather than an art
-  project.
+- **Board and piece themes.** The board now uses photographic CC0 materials, so a
+  second board is a matter of swapping the files in `src/assets` and updating
+  `CREDITS.md`. The pieces are still moulded geometry and are the next thing to
+  take to that standard.
 - **Mobile pass.** The layout collapses at narrow widths, but a portrait layout
   and thumb-sized targets are still needed for a match to be playable on a
   phone.
@@ -60,9 +66,11 @@ Features that extend the game beyond a single CPU match.
 
 ## Assets and libraries
 
-The procedural textures have been pushed as far as they go. Getting photographic
-quality means bringing in files: the first real use of the asset pipeline, and
-the first time the repository would carry binary art.
+The asset pipeline has been adopted. The board surfaces are photographic CC0
+images from Poly Haven and ambientCG, baked and compressed into `src/assets`, and
+the water ripple comes from CraftPBR. Every source is listed in
+`src/assets/CREDITS.md`. The pieces are still moulded geometry and are the next
+thing to bring up to the same standard.
 
 Libraries worth evaluating for 3D and online board game work, surveyed
 December 2026. Versions move quickly, so re-check any of them before
@@ -126,10 +134,10 @@ until they are decided.
   with matchmaking. The cost and shape differ enormously, so no groundwork is
   being laid until the target is chosen. The libraries surveyed above are the
   starting shortlist when that decision is made.
-- **Art direction.** The current look is procedural and coherent, but hand-authored
-  GLB pieces and scanned textures would raise the ceiling. That means adopting the
-  asset pipeline, which is a real commitment, and the assets section above is
-  where that decision starts.
+- **Art direction.** The board now uses photographic CC0 materials and the asset
+  pipeline is adopted. The pieces are still moulded geometry; hand-authored GLB
+  pieces would raise the ceiling further, and the assets section above is where
+  that work would be tracked.
 - **Accounts and progression.** If a game history or a rank ladder is wanted, it
   needs an identity model and a backend — the opposite of the current
   zero-backend, fully local design.
@@ -139,5 +147,4 @@ until they are decided.
 - The game stays playable offline with no credentials and no network calls.
 - CPU ranks stay hidden until combat reveals them.
 - Rules stay in the engine, separate from presentation and CPU decision-making.
-- No binary art assets unless the asset pipeline is adopted deliberately. The
-  assets section above is where that decision will be taken.
+- New art assets must be CC0 and recorded in `src/assets/CREDITS.md`.

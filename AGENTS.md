@@ -1,6 +1,6 @@
 # AGENTS.md
 
-A self-contained, browser-playable 3D Stratego game against a local CPU. The board is a real Three.js scene; the interface is a DOM overlay floating over it. No backend, no API keys, no binary art assets.
+A self-contained, browser-playable 3D Stratego game against a local CPU. The board is a real Three.js scene; the interface is a DOM overlay floating over it. No backend, no API keys, no network calls at runtime.
 
 ## Setup commands
 
@@ -24,8 +24,10 @@ There is no linter or typechecker configured. `npm run check` is the syntax gate
 - `src/scene/world.js` — renderer, camera rig, lights, picking, animation loop
 - `src/scene/board.js` — table, board frame, grass field, lakes, coordinate numerals
 - `src/scene/pieces.js` — moulded piece geometry and rank decals
-- `src/scene/materials.js` — material library built on the procedural textures
-- `src/scene/textures.js` — canvas-generated wood, grass, water, stone and insignia
+- `src/scene/assets.js` — loads the photographic board textures
+- `src/scene/materials.js` — material library built on the photo textures
+- `src/scene/textures.js` — canvas-drawn soldier silhouettes, rank insignia, numerals
+- `src/assets/` — the CC0 photo textures, plus `CREDITS.md` naming every source
 - `src/scene/anim.js` — tween runner
 - `test/engine.test.js` — rules engine tests
 - `scripts/build.mjs` — Vite build wrapper
@@ -48,8 +50,14 @@ These come from `PRODUCT.md` and are the easiest thing to break by accident:
   only when the unit belongs to the player or the unit has been revealed.
 - The scene must not hold game state. If the scene needs to know something, pass
   it in through `sync(state, ...)`.
-- No binary art assets. Textures and icons are drawn into 2D canvases at boot in
-  `src/scene/textures.js`; add new ones there rather than committing image files.
+- Board surfaces are photographic and live in `src/assets` as CC0 images. Textures
+  are loaded once at boot by `src/scene/assets.js`, so `createWorld` is async and
+  `src/main.js` boots from an async `boot()`.
+- Graphics that are drawn rather than photographed — soldier silhouettes, rank
+  insignia, board numerals, the move arrow — are still drawn into 2D canvases at
+  boot in `src/scene/textures.js`.
+- New photographic assets must be CC0 and must be listed in `src/assets/CREDITS.md`
+  with their source. Do not commit assets with unclear licences.
 
 ## Testing instructions
 
