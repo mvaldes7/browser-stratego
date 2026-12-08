@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createTweens, easeInOutCubic, easeOutCubic } from "./anim.js";
+import { loadBoardTextures } from "./assets.js";
 import { createBoard } from "./board.js";
 import { createMaterialLibrary } from "./materials.js";
 import { CELL, createPieceFactory, createSelectionOutline, worldX, worldZ } from "./pieces.js";
@@ -47,7 +48,7 @@ function homeCamera(camera) {
   return { position, target };
 }
 
-export function createWorld({ container, rows, cols, isLake }) {
+export async function createWorld({ container, rows, cols, isLake }) {
   /* ------------------------------------------------------ renderer -- */
 
   const renderer = new THREE.WebGLRenderer({
@@ -70,7 +71,7 @@ export function createWorld({ container, rows, cols, isLake }) {
   scene.background = new THREE.Color(0x120b07);
   scene.fog = new THREE.Fog(0x120b07, 26, 68);
 
-  const library = createMaterialLibrary(renderer);
+  const library = createMaterialLibrary(renderer, await loadBoardTextures(renderer));
   scene.environment = library.environment;
   scene.environmentIntensity = 0.55;
 
@@ -478,13 +479,17 @@ export function createWorld({ container, rows, cols, isLake }) {
     tweens.update(delta);
     controls.update();
 
-    // Water shimmer.
-    const { waterMap } = library.textures;
-    waterMap.offset.x = (elapsed * 0.02) % 1;
-    waterMap.offset.y = (elapsed * 0.013) % 1;
-    library.materials.water.normalMap.offset.set(
-      (elapsed * 0.035) % 1,
-      (elapsed * 0.022) % 1,
+    // Water shimmer. The ripple map and the colour map are derived from the
+    // same height field, so they scroll together and the light and shade
+    // stay in step. A second, softer swell drifts the other way underneath.
+    const { waterMap, waterNormal, waterNormalFine } = library.textures;
+    const driftX = (elapsed * 0.014) % 1;
+    const driftY = (elapsed * 0.009) % 1;
+    waterNormal.offset.set(driftX, driftY);
+    waterMap.offset.set(driftX, driftY);
+    waterNormalFine.offset.set(
+      (1 - (elapsed * 0.021) % 1),
+      (elapsed * 0.017) % 1,
     );
 
     // Selection ring pulse.

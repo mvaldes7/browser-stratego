@@ -18,15 +18,9 @@ import { createWorld } from "./scene/world.js";
 const hud = createHud(document);
 const sceneHost = document.querySelector("#scene");
 
-const world = createWorld({
-  container: sceneHost,
-  rows: ROWS,
-  cols: COLS,
-  isLake,
-});
-
-hud.applyIcons(world.icons);
-hud.renderLegend(world.icons);
+// The world is built once the photographic board textures have finished
+// downloading, so `world` stays null until the boot sequence below fills it.
+let world = null;
 
 let difficulty = "medium";
 let state = deployCpuFormation(createGame(), difficulty);
@@ -315,39 +309,41 @@ function undoMove() {
 
 /* ------------------------------------------------------------ input -- */
 
-world.onSquareClick(({ row, col }) => {
-  if (cpuThinking || isGameOver()) return;
-  const clicked = pieceAt(state, row, col);
+function bindBoardInput() {
+  world.onSquareClick(({ row, col }) => {
+    if (cpuThinking || isGameOver()) return;
+    const clicked = pieceAt(state, row, col);
 
-  if (state.phase === "deploy") {
-    if (state.selectedId) {
-      state = repositionUnit(state, state.selectedId, row, col);
-      if (state.selectedId) selectUnit(clicked?.owner === "player" ? clicked : null);
-      else render();
-    } else if (clicked?.owner === "player") {
-      selectUnit(clicked);
-    }
-    return;
-  }
-
-  if (state.turn !== "player") return;
-
-  const selected = selectedUnit();
-  if (selected) {
-    const isLegal = legalMovesFor(selected).some((move) => move.row === row && move.col === col);
-    if (isLegal) {
-      commitMove(selected.id, row, col);
+    if (state.phase === "deploy") {
+      if (state.selectedId) {
+        state = repositionUnit(state, state.selectedId, row, col);
+        if (state.selectedId) selectUnit(clicked?.owner === "player" ? clicked : null);
+        else render();
+      } else if (clicked?.owner === "player") {
+        selectUnit(clicked);
+      }
       return;
     }
-  }
 
-  if (clicked?.owner === "player") {
-    selectUnit(clicked.id === state.selectedId ? null : clicked);
-    return;
-  }
+    if (state.turn !== "player") return;
 
-  if (selected) selectUnit(null);
-});
+    const selected = selectedUnit();
+    if (selected) {
+      const isLegal = legalMovesFor(selected).some((move) => move.row === row && move.col === col);
+      if (isLegal) {
+        commitMove(selected.id, row, col);
+        return;
+      }
+    }
+
+    if (clicked?.owner === "player") {
+      selectUnit(clicked.id === state.selectedId ? null : clicked);
+      return;
+    }
+
+    if (selected) selectUnit(null);
+  });
+}
 
 primaryAction.addEventListener("click", () => {
   if (state.phase === "deploy") {
@@ -389,16 +385,31 @@ document.addEventListener("keydown", (event) => {
 
 /* -------------------------------------------------------------- boot -- */
 
-render();
-world.start();
-requestAnimationFrame(() => hud.hideLoading());
+async function boot() {
+  world = await createWorld({
+    container: sceneHost,
+    rows: ROWS,
+    cols: COLS,
+    isLake,
+  });
 
-// Development-only handle for scripted playtests; stripped from production
-// builds because Vite replaces `import.meta.env.DEV` with `false`.
-if (import.meta.env?.DEV) {
-  window.__stratego = {
-    world,
-    getState: () => state,
-    legalMovesFor: (id) => getLegalMoves(state, id),
-  };
+  hud.applyIcons(world.icons);
+  hud.renderLegend(world.icons);
+
+  bindBoardInput();
+  render();
+  world.start();
+  requestAnimationFrame(() => hud.hideLoading());
+
+  // Development-only handle for scripted playtests; stripped from production
+  // builds because Vite replaces `import.meta.env.DEV` with `false`.
+  if (import.meta.env?.DEV) {
+    window.__stratego = {
+      world,
+      getState: () => state,
+      legalMovesFor: (id) => getLegalMoves(state, id),
+    };
+  }
 }
+
+boot();
