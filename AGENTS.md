@@ -24,12 +24,15 @@ There is no linter or typechecker configured. `npm run check` is the syntax gate
 - `src/scene/world.js` — renderer, camera rig, lights, picking, animation loop
 - `src/scene/board.js` — table, board frame, grass field, lakes, coordinate numerals
 - `src/scene/pieces.js` — moulded piece geometry and rank decals
+- `src/scene/arrow.js` — the move arrow, built as geometry so its head keeps its size
+- `src/scene/reveal.js` — ledger of timed rank reveals
 - `src/scene/assets.js` — loads the photographic board textures
 - `src/scene/materials.js` — material library built on the photo textures
-- `src/scene/textures.js` — canvas-drawn soldier silhouettes, rank insignia, numerals
+- `src/scene/textures.js` — canvas-drawn soldier silhouettes, rank insignia, numerals, move markers
 - `src/assets/` — the CC0 photo textures, plus `CREDITS.md` naming every source
 - `src/scene/anim.js` — tween runner
 - `test/engine.test.js` — rules engine tests
+- `test/reveal.test.js` — timed reveal ledger tests
 - `scripts/build.mjs` — Vite build wrapper
 - `PRODUCT.md` — product brief and principles
 
@@ -47,15 +50,21 @@ These come from `PRODUCT.md` and are the easiest thing to break by accident:
 - `engine.js` and `ai.js` must stay free of rendering and DOM concerns. The engine
   exposes plain state; the scene and HUD only ever reflect that state.
 - CPU ranks must stay hidden until combat reveals them. A piece's rank is visible
-  only when the unit belongs to the player or the unit has been revealed.
+  only when the unit belongs to the player or a reveal is running.
+- A reveal is knowledge, not a permanent label. The engine's `revealed` flag
+  records that a rank was exposed and stays set; `src/scene/reveal.js` holds the
+  clock that decides whether the rank is on show right now, and the scene hides
+  it again when the reveal runs out.
 - The scene must not hold game state. If the scene needs to know something, pass
   it in through `sync(state, ...)`.
 - Board surfaces are photographic and live in `src/assets` as CC0 images. Textures
   are loaded once at boot by `src/scene/assets.js`, so `createWorld` is async and
   `src/main.js` boots from an async `boot()`.
 - Graphics that are drawn rather than photographed — soldier silhouettes, rank
-  insignia, board numerals, the move arrow — are still drawn into 2D canvases at
-  boot in `src/scene/textures.js`.
+  insignia, board numerals and the move markers — are drawn into 2D canvases at
+  boot in `src/scene/textures.js`. The move arrow is the exception: it is built
+  as geometry in `src/scene/arrow.js`, because a stretched picture squashes the
+  head into a sliver on a long move.
 - New photographic assets must be CC0 and must be listed in `src/assets/CREDITS.md`
   with their source. Do not commit assets with unclear licences.
 
@@ -67,6 +76,8 @@ These come from `PRODUCT.md` and are the easiest thing to break by accident:
   a piece → choose a destination → commit → CPU response → undo → new game.
 - Add tests for every new rule in `test/engine.test.js` — the engine is the unit
   boundary and the existing suite covers deployment, combat and CPU decisions.
+- Pure helpers that sit outside the engine get their own file —
+  `test/reveal.test.js` covers the timed reveal ledger.
 - `npm test` and `npm run check` must pass before opening a PR.
 
 ## PR & commit conventions
