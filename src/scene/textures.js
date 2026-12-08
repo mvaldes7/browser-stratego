@@ -3,7 +3,7 @@
  *
  * The board surfaces are photographic and live in src/assets, so this module
  * only draws the graphics that are drawn rather than photographed: the soldier
- * silhouettes, the rank insignia, the board numerals and the move arrow.
+ * silhouettes, the rank insignia, the board numerals and the move markers.
  */
 
 const TAU = Math.PI * 2;
@@ -292,44 +292,75 @@ export function numeralCanvas(text, { size = 128, color = "#fff4dc", rotate = 0 
   return canvas;
 }
 
-/* ----------------------------------------------------------- move arrow -- */
+/* ------------------------------------------------------- move markers -- */
 
 /**
- * Tapered arrow laid on the field to show where a piece moved from. The head
- * points along the direction of travel, so the tail sits on the square the
- * piece left behind.
+ * The marker drawn on a square a piece may move to.
+ *
+ * It is drawn as corner brackets rather than a filled square. A filled
+ * marker covers the grass it sits on and reads as a flat slab of colour;
+ * brackets say "this square" without hiding what is underneath, and they
+ * stay crisp at any camera angle.
+ *
+ * `variant` is "move" for an empty square and "target" for one holding an
+ * opposing piece.
  */
-export function moveArrowCanvas({ width = 128, height = 256, color = "#ffc247" } = {}) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+export function moveMarkerCanvas({
+  size = 256,
+  variant = "move",
+  color = null,
+} = {}) {
+  const canvas = makeCanvas(size);
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, width, height);
+  ctx.clearRect(0, 0, size, size);
 
-  const cx = width / 2;
-  const tip = height * 0.03;
-  const headBase = height * 0.42;
-  const headHalf = width * 0.46;
-  const shaftHalf = width * 0.15;
-  const tail = height * 0.97;
+  // A target square is always occupied by the piece being threatened, which
+  // stands over the middle of it, so the mark is carried by its colour
+  // rather than by anything drawn in the centre.
+  const palette = {
+    move: { line: "#d4ff4d", ink: "#101607" },
+    target: { line: "#ff7a3d", ink: "#2a1206" },
+  };
+  const tones = palette[variant] ?? palette.move;
+  const stroke = color ?? tones.line;
+  const ink = tones.ink;
 
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(cx, tip);
-  ctx.lineTo(cx + headHalf, headBase);
-  ctx.lineTo(cx + shaftHalf, headBase);
-  ctx.lineTo(cx + shaftHalf, tail);
-  ctx.lineTo(cx - shaftHalf, tail);
-  ctx.lineTo(cx - shaftHalf, headBase);
-  ctx.lineTo(cx - headHalf, headBase);
-  ctx.closePath();
-  ctx.fill();
+  const inset = size * 0.13;
+  const span = size - inset * 2;
+  const arm = span * 0.36;
 
-  // A dark rim keeps the arrow readable over grass, stone and water alike.
-  ctx.strokeStyle = "rgba(38, 19, 6, 0.7)";
-  ctx.lineWidth = width * 0.07;
-  ctx.lineJoin = "round";
-  ctx.stroke();
+  const corners = [
+    [inset, inset, 1, 1],
+    [inset + span, inset, -1, 1],
+    [inset, inset + span, 1, -1],
+    [inset + span, inset + span, -1, -1],
+  ];
+
+  function drawBrackets(brush, width) {
+    ctx.strokeStyle = brush;
+    ctx.lineWidth = width;
+    ctx.lineCap = "butt";
+    ctx.lineJoin = "miter";
+    for (const [x, y, dx, dy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * arm, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + dy * arm);
+      ctx.stroke();
+    }
+  }
+
+  // The keyline keeps the brackets legible over pale grass and over the
+  // light stone, and the soft halo lifts them off the ground a little more.
+  ctx.save();
+  ctx.shadowColor = "rgba(10, 16, 6, 0.5)";
+  ctx.shadowBlur = size * 0.05;
+  ctx.shadowOffsetY = size * 0.012;
+  drawBrackets(ink, size * 0.085);
+  ctx.restore();
+
+  drawBrackets(stroke, size * 0.045);
 
   return canvas;
 }
+

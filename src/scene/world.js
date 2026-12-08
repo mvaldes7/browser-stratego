@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createTweens, easeInOutCubic, easeOutCubic } from "./anim.js";
 import { loadBoardTextures } from "./assets.js";
+import { createArrow } from "./arrow.js";
 import { createBoard } from "./board.js";
 import { createMaterialLibrary } from "./materials.js";
 import { CELL, createPieceFactory, createSelectionOutline, worldX, worldZ } from "./pieces.js";
@@ -146,12 +147,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
   scene.add(selectionOutline);
 
   // A small arrow that marks the square a piece moved from.
-  const arrowGeometry = new THREE.PlaneGeometry(1, 1);
-  arrowGeometry.rotateX(-Math.PI / 2);
-  const moveOrigin = new THREE.Mesh(arrowGeometry, library.materials.moveArrow);
-  moveOrigin.name = "moveOrigin";
+  const arrow = createArrow(library.materials);
+  const moveOrigin = arrow.group;
   moveOrigin.position.y = 0.026;
-  moveOrigin.renderOrder = 1;
   moveOrigin.visible = false;
   scene.add(moveOrigin);
 
@@ -187,6 +185,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
    * Mark the square a piece left. The arrow's tail sits on the origin and its
    * head points along the travel, so a Scout that crossed the board draws a
    * line back to where it started.
+   *
+   * The arrow is built to measure rather than stretched, so the head keeps
+   * its size whether the piece stepped one square or crossed the board.
    */
   function showMoveOrigin(fromRow, fromCol, toRow, toCol) {
     const fromX = worldX(fromCol, cols);
@@ -204,9 +205,9 @@ export async function createWorld({ container, rows, cols, isLake }) {
     const ux = dx / distance;
     const uz = dz / distance;
 
+    arrow.setLength(length);
     moveOrigin.position.set(fromX + ux * (length / 2), 0.026, fromZ + uz * (length / 2));
     moveOrigin.rotation.set(0, Math.atan2(-ux, -uz), 0);
-    moveOrigin.scale.set(CELL * 0.42, length, 1);
     moveOrigin.visible = true;
   }
 
@@ -499,10 +500,11 @@ export async function createWorld({ container, rows, cols, isLake }) {
       library.materials.selectionRing.opacity = 0.7 + Math.sin(elapsed * 5.2) * 0.25;
     }
 
-    // Legal-move markers breathe.
-    const markerPulse = 0.34 + Math.sin(elapsed * 3.4) * 0.12;
-    library.materials.highlightMove.opacity = markerPulse;
-    library.materials.highlightTarget.opacity = 0.45 + Math.sin(elapsed * 3.4) * 0.14;
+    // Legal-move markers breathe. The brackets carry their own baked detail,
+    // so the pulse is kept shallow; a deep one washes the lines out.
+    const breath = 0.5 + Math.sin(elapsed * 3.4) * 0.5;
+    library.materials.highlightMove.opacity = 0.78 + breath * 0.18;
+    library.materials.highlightTarget.opacity = 0.82 + breath * 0.15;
 
     renderer.render(scene, camera);
   }
